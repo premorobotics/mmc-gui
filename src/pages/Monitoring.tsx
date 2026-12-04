@@ -265,7 +265,8 @@ function Monitoring() {
           .map((state) => state.carrierStates)
           .flat().length < 1,
     },
-    { label: "Scenario", disabled: () => true },
+    // Scenario blocks read the line config, so it needs a connected server.
+    { label: "Scenario", disabled: () => lines.length < 1 },
   ];
 
   return (
@@ -675,11 +676,13 @@ function Monitoring() {
               value={"Scenario"}
               style={{ width: "100%", height: `calc(100% - 2.5rem)` }}
             >
-              <ScenarioPage
-                lineConfig={lines}
-                commandWebsocket={commandServerHandler}
-                carrierStates={carrierStates()}
-              />
+              <Show when={lines.length > 0}>
+                <ScenarioPage
+                  lineConfig={lines}
+                  commandWebsocket={commandServerHandler}
+                  carrierStates={carrierStates()}
+                />
+              </Show>
             </Tabs.Content>
           </Tabs.Root>
         </Splitter.Panel>
