@@ -143,7 +143,7 @@ export const ConnectPage = (props: ConnectPageProps) => {
           }}
         >
           <Text textStyle="lg" fontWeight="bold" width={`calc(100% - 1rem)`}>
-            Connect
+            Server address
           </Text>
           <div style={{ display: "flex", "margin-top": "1rem" }}>
             <Text textStyle="sm" style={{ width: "50%" }}>

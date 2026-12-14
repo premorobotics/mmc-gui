@@ -18,7 +18,6 @@ import { Stack } from "styled-system/jsx/stack";
 import { LineCommandParameters } from "./LineControlButton.tsx";
 import { Line as LineType, LineConfig } from "../../../pages/Monitoring.tsx";
 import { Request_Direction } from "~/proto/mmc/command_pb.ts";
-import { Legend } from "./Legend.tsx";
 
 export type SendingCommand = {
   line: string;
@@ -120,7 +119,6 @@ export function System(props: SystemProps) {
         "overflow-y": "auto",
       }}
     >
-      <Legend />
       <Accordion.Root
         multiple
         value={accordionStates()}
