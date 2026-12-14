@@ -62,6 +62,19 @@ export const ConnectPage = (props: ConnectPageProps) => {
 
   const toaster = props.toaster;
 
+  const connectOnEnter = (e: KeyboardEvent) => {
+    if (
+      e.key === "Enter" &&
+      props.connectState === ConnectState.Disconnected &&
+      ip().trim() !== "" &&
+      port().trim() !== ""
+    ) {
+      e.preventDefault();
+      props.onConnectServer?.(ip().trim(), port().trim());
+    }
+  };
+  const inputsLocked = () => props.connectState !== ConnectState.Disconnected;
+
   const [isDetecting, setIsDetecting] = createSignal<boolean>(false);
 
   const scanIpaddrs = async (ipAddrs: string[]): Promise<void> => {
@@ -143,6 +156,9 @@ export const ConnectPage = (props: ConnectPageProps) => {
           <div style={{ display: "flex" }}>
             <input
               name="IP"
+              placeholder="e.g. 192.168.0.10"
+              disabled={inputsLocked()}
+              onKeyDown={connectOnEnter}
               value={ip()}
               onInput={(e) => {
                 if (typeof e.target.value === "string") {
@@ -150,7 +166,10 @@ export const ConnectPage = (props: ConnectPageProps) => {
                 }
               }}
               type="text"
-              class={css({ backgroundColor: "gray.3" })}
+              class={css({
+                backgroundColor: "gray.3",
+                _disabled: { opacity: 0.6, cursor: "not-allowed" },
+              })}
               style={{
                 width: `calc(50% - 1rem)`,
                 padding: "0.2em 0.5em 0.2em 0.5em",
@@ -166,13 +185,19 @@ export const ConnectPage = (props: ConnectPageProps) => {
             />
             <input
               name="port"
+              placeholder="e.g. 443"
+              disabled={inputsLocked()}
+              onKeyDown={connectOnEnter}
               value={port()}
               onInput={(e) => {
                 if (typeof e.target.value === "string") {
                   setPort(e.target.value);
                 }
               }}
-              class={css({ backgroundColor: "gray.3" })}
+              class={css({
+                backgroundColor: "gray.3",
+                _disabled: { opacity: 0.6, cursor: "not-allowed" },
+              })}
               style={{
                 width: "50%",
                 padding: "0.2em 0.5em 0.2em 0.5em",
@@ -187,6 +212,11 @@ export const ConnectPage = (props: ConnectPageProps) => {
             />
           </div>
           <Button
+            type="button"
+            disabled={
+              props.connectState === ConnectState.Disconnected &&
+              (ip().trim() === "" || port().trim() === "")
+            }
             marginTop="1.5em"
             variant={
               props.connectState === ConnectState.Connecting
@@ -214,7 +244,7 @@ export const ConnectPage = (props: ConnectPageProps) => {
                   props.onDisconnectServer?.();
                   break;
                 case ConnectState.Disconnected:
-                  props.onConnectServer?.(ip(), port());
+                  props.onConnectServer?.(ip().trim(), port().trim());
               }
             }}
             style={{ width: "100% " }}
@@ -225,6 +255,13 @@ export const ConnectPage = (props: ConnectPageProps) => {
                 ? "Disconnect"
                 : ""}
           </Button>
+          <Text textStyle="xs" color="fg.subtle" marginTop="0.5rem">
+            {props.connectState === ConnectState.Disconnected
+              ? "Enter the server address and press Enter, or pick a server from Scan / Recent."
+              : props.connectState === ConnectState.Connected
+                ? "Disconnect to change the server address."
+                : ""}
+          </Text>
           <Show
             when={
               props.connectState === ConnectState.Connecting &&
@@ -295,8 +332,15 @@ export const ConnectPage = (props: ConnectPageProps) => {
         <Show
           when={detectedServer().length > 0}
           fallback={
-            <div style={{ "padding-left": "1em" }}>
-              <Text textStyle="sm"> Not found.</Text>
+            <div style={{ "padding-left": "1em", "padding-right": "1em" }}>
+              <Text textStyle="sm" color="fg.muted">
+                {isDetecting()
+                  ? "Searching the local network..."
+                  : "No servers found yet. Press Scan to search the local network (port 443)."}
+              </Text>
+              <Text textStyle="xs" color="fg.subtle" marginTop="0.25rem">
+                Click a found server to connect.
+              </Text>
             </div>
           }
         >
@@ -347,23 +391,32 @@ export const ConnectPage = (props: ConnectPageProps) => {
         </Show>
       </div>
       {/* IP History Area */}
-      <Show when={props.ipHistory.length > 0}>
-        <div
+      <div
+        style={{
+          width: "33.3%",
+          height: `100%`,
+        }}
+      >
+        <Text
           style={{
-            width: "33.3%",
-            height: `100%`,
+            "font-weight": "bold",
+            height: "2em",
+            "margin-top": "1em",
+            "margin-left": "1em",
           }}
         >
-          <Text
-            style={{
-              "font-weight": "bold",
-              height: "2em",
-              "margin-top": "1em",
-              "margin-left": "1em",
-            }}
-          >
-            {"Recent"}
-          </Text>
+          {"Recent"}
+        </Text>
+        <Show
+          when={props.ipHistory.length > 0}
+          fallback={
+            <div style={{ "padding-left": "1em" }}>
+              <Text textStyle="sm" color="fg.muted">
+                No recent connections.
+              </Text>
+            </div>
+          }
+        >
           <div style={{ width: "100%", height: `calc(100% - 2em)` }}>
             <IpHistory
               ipHistory={props.ipHistory}
@@ -409,8 +462,8 @@ export const ConnectPage = (props: ConnectPageProps) => {
               }}
             />
           </div>
-        </div>
-      </Show>
+        </Show>
+      </div>
     </div>
   );
 };

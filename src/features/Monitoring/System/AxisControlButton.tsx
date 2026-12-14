@@ -86,7 +86,12 @@ export function AxisControlButton(props: AxisControlProps & IconButtonProps) {
           height={"min-content"}
           disabled={props.disableMmcCliButton}
         >
-          <IconButton {...IconButtonProps} disabled={props.disableMmcCliButton}>
+          <IconButton
+            {...IconButtonProps}
+            disabled={props.disableMmcCliButton}
+            aria-label="Axis commands"
+            title="Axis commands (push, pull, initialize)"
+          >
             <IconDots />
           </IconButton>
         </Popover.Trigger>

@@ -34,12 +34,25 @@ export function Axis(props: AxisProps) {
     return null;
   };
 
+  // "CARRIER_STATE_MOVE_COMPLETED" -> "Move completed"
+  const carrierStateLabel = (): string => {
+    const state = carrierState()?.state;
+    if (typeof state !== "number") return "";
+    const name = Response_Line_Carrier_State_State[state];
+    if (!name) return `${state}`;
+    const words = name.split("_").slice(2).join(" ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+
+  const hasError = () => props.axisError.overcurrent;
+
   return (
     <Stack
-      width="10rem"
+      width="12rem"
       height="8rem"
       borderRadius="0.5rem"
       borderWidth="1px"
+      borderColor={hasError() ? "red.9" : undefined}
       borderRightWidth={props.axisInfo.hallAlarmFront ? "5px" : "1px"}
       borderLeftWidth={props.axisInfo.hallAlarmBack ? "5px" : "1px"}
       borderRightColor={
@@ -96,7 +109,7 @@ export function Axis(props: AxisProps) {
                   ? "accent.customOrange"
                   : props.axisInfo.motorActive
                     ? "accent.customGreen"
-                    : "bg.emphasized"
+                    : "gray.a4"
               }
               paddingLeft="0.5rem"
               paddingRight="0.5rem"
@@ -167,7 +180,19 @@ export function Axis(props: AxisProps) {
         />
       </Stack>
 
-      <Show when={carrierState()}>
+      <Show
+        when={carrierState()}
+        fallback={
+          <Text
+            textStyle="xs"
+            color="fg.subtle"
+            margin="auto"
+            userSelect="none"
+          >
+            No carrier
+          </Text>
+        }
+      >
         <div style={{ width: "100%", display: "flex" }}>
           <Text
             fontWeight="bold"
@@ -180,7 +205,7 @@ export function Axis(props: AxisProps) {
           </Text>
         </div>
 
-        <Show when={carrierState()!.position}>
+        <Show when={typeof carrierState()!.position === "number"}>
           <Stack direction="row" gap="0">
             <Text width="3rem" textStyle="sm" fontWeight="bold">
               Pos
@@ -205,29 +230,20 @@ export function Axis(props: AxisProps) {
           <Text width="3rem" textStyle="sm" fontWeight="bold">
             State
           </Text>
-          <Tooltip
-            content={
-              typeof carrierState()!.state === "number"
-                ? Response_Line_Carrier_State_State[carrierState()!.state]
-                    .toString()
-                    .split(`_`)
-                    .splice(2)
-                    .toString()
-                    .replaceAll(`,`, " ")
-                : ""
-            }
+          <Text
+            width={`calc(100% - 3rem)`}
+            textStyle="sm"
+            title={carrierStateLabel()}
+            style={{
+              "text-overflow": "ellipsis",
+              "white-space": "nowrap",
+              display: "block",
+              overflow: "hidden",
+              "text-align": "right",
+            }}
           >
-            <Text width="100%" textStyle="sm" textAlign={"left"}>
-              {typeof carrierState()!.state === "number"
-                ? Response_Line_Carrier_State_State[carrierState()!.state]
-                    .toString()
-                    .split(`_`)
-                    .splice(2)
-                    .toString()
-                    .replaceAll(`,`, " ")
-                : ""}
-            </Text>
-          </Tooltip>
+            {carrierStateLabel()}
+          </Text>
         </Stack>
       </Show>
     </Stack>

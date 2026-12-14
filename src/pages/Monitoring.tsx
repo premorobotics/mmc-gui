@@ -8,7 +8,13 @@ import {
 } from "solid-js";
 import * as Splitter from "../components/ui/splitter.tsx";
 import { IconButton } from "~/components/ui/icon-button.tsx";
-import { IconChevronDown, IconChevronUp } from "@tabler/icons-solidjs";
+import {
+  IconChevronDown,
+  IconChevronUp,
+  IconPlugConnectedX,
+} from "@tabler/icons-solidjs";
+import { Button } from "~/components/ui/button.tsx";
+import { Text } from "~/components/ui/text.tsx";
 import { css } from "styled-system/css/css";
 import { Show } from "solid-js/web";
 import {
@@ -134,7 +140,7 @@ function Monitoring() {
     setRender(true);
   });
 
-  const addIpHistory = async (ip: string, port: string) => {
+  const addIpHistory = async (ip: string, port: string): Promise<string> => {
     const serverName = await monitoringServerHandler.getServerName();
     const newIp: IpAddress = {
       ip: ip,
@@ -148,6 +154,7 @@ function Monitoring() {
         (prevIp) => prevIp.ip !== newIp.ip || prevIp.port !== newIp.port,
       ),
     ]);
+    return newIp.name ?? "";
   };
 
   const deleteIpHistory = (ip: string, port: string) => {
@@ -162,6 +169,25 @@ function Monitoring() {
   // Signals only for UI
   const [showBottomBar, setShowBottomBar] = createSignal<boolean>(true);
   const [panelSize, setPanelSize] = createSignal<number>(100);
+  const [activeTab, setActiveTab] = createSignal<string>("Connect");
+  // Server currently connected, shown in the bottom bar so the connection
+  // state is visible from every tab.
+  const [connectedServer, setConnectedServer] = createSignal<{
+    name: string;
+    ip: string;
+    port: string;
+  } | null>(null);
+
+  createEffect(() => {
+    if (connectState() === ConnectState.Disconnected) {
+      setConnectedServer(null);
+    }
+  });
+
+  const openConnectTab = () => {
+    setShowBottomBar(true);
+    setActiveTab("Connect");
+  };
 
   // Data for Status Page
   const systemErrors = (): {
@@ -188,6 +214,27 @@ function Monitoring() {
     });
   };
 
+  const countTrue = (errors: object[]): number =>
+    errors
+      .map(
+        (error) =>
+          Object.values(error).filter((value) => value === true).length,
+      )
+      .reduce((a, b) => a + b, 0);
+
+  const errorCount = (): number =>
+    systemErrors()
+      .map(
+        (system) =>
+          countTrue(system.axisErrors) + countTrue(system.driverErrors),
+      )
+      .reduce((a, b) => a + b, 0);
+
+  const carrierCount = (): number =>
+    carrierStates()
+      .map((state) => state.carrierStates.length)
+      .reduce((a, b) => a + b, 0);
+
   const [sendingCmd, setSendingCmd] = createSignal<SendingCommand | null>(null);
 
   createEffect(
@@ -208,19 +255,32 @@ function Monitoring() {
     ),
   );
 
-  const tabTriggerMeta: { label: string; disabled?: () => boolean }[] = [
+  const tabTriggerMeta: {
+    label: string;
+    disabled?: () => boolean;
+    count?: () => number;
+    countColor?: string;
+  }[] = [
     { label: "Connect" },
-    { label: "Status" },
+    { label: "Status", count: errorCount, countColor: "red" },
     {
       label: "Carriers",
-      disabled: () =>
-        carrierStates()
-          .map((state) => state.carrierStates)
-          .flat().length < 1,
+      disabled: () => carrierCount() < 1,
+      count: carrierCount,
+      countColor: "gray",
     },
     // Scenario blocks read the line config, so it needs a connected server.
     { label: "Scenario", disabled: () => lines.length < 1 },
   ];
+
+  // Leave a tab that became unavailable (e.g. after disconnecting) instead of
+  // showing an empty, disabled page.
+  createEffect(() => {
+    const current = tabTriggerMeta.find((tab) => tab.label === activeTab());
+    if (current?.disabled?.()) {
+      setActiveTab("Connect");
+    }
+  });
 
   return (
     <>
@@ -248,7 +308,47 @@ function Monitoring() {
           borderRadius="0"
           padding="0"
         >
-          <Show when={lines.length > 0 && systems.length > 0}>
+          <Show
+            when={lines.length > 0 && systems.length > 0}
+            fallback={
+              <div
+                class={css({
+                  width: "100%",
+                  height: "100%",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: "0.75rem",
+                  color: "fg.muted",
+                  textAlign: "center",
+                  padding: "1rem",
+                })}
+              >
+                <IconPlugConnectedX size={40} stroke="1.5" />
+                <Text textStyle="lg" fontWeight="bold" color="fg.default">
+                  {connectState() === ConnectState.Connecting
+                    ? "Connecting to server..."
+                    : "Not connected"}
+                </Text>
+                <Text textStyle="sm" color="fg.muted">
+                  {connectState() === ConnectState.Connecting
+                    ? "The line layout will appear here once the server responds."
+                    : "Connect to an MMC server to see lines, drivers, axes and carriers."}
+                </Text>
+                <Show
+                  when={
+                    connectState() === ConnectState.Disconnected &&
+                    (!showBottomBar() || activeTab() !== "Connect")
+                  }
+                >
+                  <Button size="sm" variant="outline" onClick={openConnectTab}>
+                    Open connection panel
+                  </Button>
+                </Show>
+              </div>
+            }
+          >
             <System
               lines={lines}
               systems={systems}
@@ -424,7 +524,11 @@ function Monitoring() {
           height="100%"
         >
           <Tabs.Root
-            defaultValue="Connect"
+            value={activeTab()}
+            onValueChange={(details) => {
+              setActiveTab(details.value);
+              setShowBottomBar(true);
+            }}
             style={{ width: "100%", height: "100%" }}
             variant="line"
             gap="0"
@@ -445,12 +549,80 @@ function Monitoring() {
                       borderRadius={"0"}
                       borderTopWidth={"0"}
                       disabled={tabTrigger.disabled?.()}
+                      gap="0.4rem"
                     >
                       {tabTrigger.label}
+                      <Show when={(tabTrigger.count?.() ?? 0) > 0}>
+                        <span
+                          class={css({
+                            minWidth: "1.2rem",
+                            height: "1.2rem",
+                            paddingX: "0.3rem",
+                            borderRadius: "full",
+                            fontSize: "xs",
+                            fontWeight: "bold",
+                            lineHeight: "1.2rem",
+                            textAlign: "center",
+                          })}
+                          style={{
+                            background:
+                              tabTrigger.countColor === "red"
+                                ? "var(--colors-red-9)"
+                                : "var(--colors-gray-a4)",
+                            color:
+                              tabTrigger.countColor === "red"
+                                ? "white"
+                                : "var(--colors-fg-default)",
+                          }}
+                        >
+                          {tabTrigger.count?.()}
+                        </span>
+                      </Show>
                     </Tabs.Trigger>
                   );
                 }}
               </For>
+              {/* Connection state, visible from every tab */}
+              <div
+                class={css({
+                  position: "absolute",
+                  right: "2.75rem",
+                  top: "0",
+                  height: "100%",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.4rem",
+                  fontSize: "sm",
+                  color: "fg.muted",
+                  cursor: "pointer",
+                  userSelect: "none",
+                })}
+                title="Open connection panel"
+                onClick={openConnectTab}
+              >
+                <span
+                  style={{
+                    width: "0.6rem",
+                    height: "0.6rem",
+                    "border-radius": "1rem",
+                    background:
+                      connectState() === ConnectState.Connected
+                        ? "var(--colors-green-9)"
+                        : connectState() === ConnectState.Connecting
+                          ? "var(--colors-accent-custom-orange)"
+                          : "var(--colors-gray-8)",
+                  }}
+                />
+                {connectState() === ConnectState.Connected && connectedServer()
+                  ? `Connected to ${
+                      connectedServer()!.name
+                        ? `${connectedServer()!.name} `
+                        : ""
+                    }(${connectedServer()!.ip}:${connectedServer()!.port})`
+                  : connectState() === ConnectState.Connecting
+                    ? "Connecting..."
+                    : "Not connected"}
+              </div>
               {/* Resize trigger */}
               <IconButton
                 size="sm"
@@ -459,6 +631,8 @@ function Monitoring() {
                 position="absolute"
                 top="0.1rem"
                 right="0"
+                aria-label={showBottomBar() ? "Hide panel" : "Show panel"}
+                title={showBottomBar() ? "Hide panel" : "Show panel"}
               >
                 <Show when={!showBottomBar()} fallback={<IconChevronDown />}>
                   <IconChevronUp />
@@ -504,7 +678,8 @@ function Monitoring() {
                         };
                         return newLine;
                       });
-                      await addIpHistory(ip, port);
+                      const serverName = await addIpHistory(ip, port);
+                      setConnectedServer({ name: serverName, ip, port });
                       setLines(serverResponse);
                       setConnectState(ConnectState.Connected);
                     } catch (error) {
