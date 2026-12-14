@@ -11,49 +11,23 @@ import { createDraggable } from "@neodrag/solid";
 import { Stack } from "styled-system/jsx/stack.mjs";
 import { createEffect } from "solid-js";
 import { Text } from "~/components/ui/text.tsx";
-import { tabStore } from "~/stores/layout/layout.ts";
 import { TabContext } from "./TabTypes.ts";
 import { css } from "styled-system/css/css";
+import { getTabStore, hasTabStore } from "~/stores/layout/layout-dao.ts";
 
 export type TabProps = JSX.HTMLAttributes<HTMLDivElement> & {
   key: string;
   onTabDragging?: (clientX: number, clientY: number, tabId: string) => void;
-  onTabDragEnd?: (
-    clientX: number,
-    clientY: number,
-    tabId: string,
-    tabIndex: number,
-  ) => void;
+  onTabDragEnd?: (clientX: number, clientY: number, tabId: string) => void;
   onTabDragCancel?: (tabId: string) => void;
   createButton?: JSX.Element;
   onCreateTab?: () => void;
-  onDeleteTab?: (index: number) => void;
+  onDeleteTab?: (id: string) => void;
 };
 
 export function Tab(props: TabProps) {
-  if (!tabStore.get(props.key)) return;
-
-  const getTabContexts = (): TabContext[] => {
-    return tabStore.get(props.key)![0].tabContext!;
-  };
-
-  const getFocusTabId = () => {
-    return tabStore.get(props.key)![0].focusedTab;
-  };
-
-  const setTabName = (tabIndex: number, newName: string) => {
-    return tabStore.get(props.key)?.[1](
-      "tabContext",
-      tabIndex,
-      "tab",
-      "tabName",
-      newName,
-    );
-  };
-
-  const setTabContext = (newContext: TabContext[]) => {
-    return tabStore.get(props.key)?.[1]("tabContext", newContext);
-  };
+  if (!hasTabStore(props.key)) return;
+  const [tab, setTab] = getTabStore(props.key)!;
 
   //@ts-ignore This draggable is needed to use neo-drag.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -104,7 +78,7 @@ export function Tab(props: TabProps) {
 
   // This is a create effect for scrolling the tab list automatically.
   createEffect(() => {
-    const focusedTab = getFocusTabId();
+    const focusedTab = tab.focusedTab;
     if (!focusedTab) return;
     const currentTabTrigger = document.getElementById(focusedTab);
     if (scrollContainer && currentTabTrigger) {
@@ -152,7 +126,7 @@ export function Tab(props: TabProps) {
         })}
         ref={scrollContainer}
       >
-        <For each={getTabContexts()}>
+        <For each={tab.tabContext}>
           {(tabCtx, tabIndex) => {
             return (
               <div
@@ -205,16 +179,15 @@ export function Tab(props: TabProps) {
                       const updatedItems = reorderTabsOnDragEnd(
                         tabIndex(),
                         reorderTabIndex()!,
-                        getTabContexts(),
+                        tab.tabContext,
                       );
-                      setTabContext(updatedItems);
+                      setTab("tabContext", updatedItems);
                     }
 
                     props.onTabDragEnd?.(
                       data.event.clientX,
                       data.event.clientY,
                       tabCtx.tab.id,
-                      tabIndex(),
                     );
                     setReorderTabIndex(null);
                     setCurrentDraggingTabId("");
@@ -231,7 +204,7 @@ export function Tab(props: TabProps) {
                   width="fit-content"
                   height="100%"
                   borderWidth={
-                    tabIndex() === getTabContexts().length - 1
+                    tabIndex() === tab.tabContext.length - 1
                       ? "0px"
                       : "0px 1px 0px 0px"
                   }
@@ -244,12 +217,13 @@ export function Tab(props: TabProps) {
                   }}
                   _hover={{
                     background:
-                      getFocusTabId() === tabCtx.tab.id
+                      tab.focusedTab === tabCtx.tab.id
                         ? "bg.default"
                         : "gray.3",
                   }}
                   margin="0"
                   gap="0"
+                  paddingLeft="0.5rem"
                 >
                   <Editable.Root
                     fontSize={"sm"}
@@ -257,7 +231,13 @@ export function Tab(props: TabProps) {
                     value={tabCtx.tab.tabName}
                     activationMode="dblclick"
                     onValueChange={(editableDetails) => {
-                      setTabName(tabIndex(), editableDetails.value);
+                      setTab(
+                        "tabContext",
+                        tabIndex(),
+                        "tab",
+                        "tabName",
+                        editableDetails.value,
+                      );
                     }}
                   >
                     <Editable.Area>
@@ -274,7 +254,7 @@ export function Tab(props: TabProps) {
                       variant="plain"
                       size="xs"
                       onClick={() => {
-                        props.onDeleteTab?.(tabIndex());
+                        props.onDeleteTab?.(tabCtx.tab.id);
                       }}
                       borderRadius={"3em"}
                     >
@@ -304,12 +284,14 @@ export function Tab(props: TabProps) {
                   {currentDraggingTabId() === tabCtx.tab.id && (
                     <Stack
                       direction="row"
-                      background={"bg.default"}
+                      background={"gray.2"}
+                      borderWidth="1px"
                       style={{
                         position: "absolute",
                         top: `${currentMousePointerPosition().y}px`,
                         left: `${currentMousePointerPosition().x}px`,
-                        "padding-left": "0.5rem",
+                        "padding-left": "2rem",
+                        "padding-right": "0.5rem",
                         "pointer-events": "none",
                         "z-index": "15",
                         height: "2rem",

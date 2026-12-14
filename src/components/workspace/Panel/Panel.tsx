@@ -1,17 +1,18 @@
 import { createContext, JSX, useContext } from "solid-js";
 import { TabListProps } from "../Tab/TabList.tsx";
-import { TabLocation } from "../types.ts";
+import { PanelSizeContext, TabLocation } from "../types.ts";
 import { TabListContext } from "../Tab/TabTypes.ts";
 import { createSignal } from "solid-js";
 import { Show } from "solid-js";
 //@ts-ignore Has an Any type error
 import { Stack } from "styled-system/jsx/stack.mjs";
-import { panelStore } from "~/stores/layout/layout.ts";
 import * as Splitter from "~/components/ui/splitter.tsx";
 import { PanelLayoutContext } from "./PanelContext.tsx";
+import { getTabStoreKeys, hasPanelStore } from "~/stores/layout/layout-dao.ts";
 
 export type PanelContext = {
   id: string;
+  childContext: PanelSizeContext[];
   tabContext: TabListContext[];
 };
 
@@ -20,33 +21,32 @@ export const PanelContext = createContext<TabListProps>();
 export function Panel(props: JSX.HTMLAttributes<HTMLDivElement>) {
   const panelLayoutCtx = useContext(PanelLayoutContext);
   if (!panelLayoutCtx) return;
-  if (!panelStore.get(panelLayoutCtx.key)) return;
+  if (!hasPanelStore(panelLayoutCtx.key)) return;
 
   const [currentDraggingTabLocation, setCurrentDraggingTabLocation] =
     createSignal<TabLocation>("none");
   const [isDragging, setIsDragging] = createSignal<boolean>(false);
-  const [nextPanel, setNextPanel] = createSignal<number | null>(null);
+  const [nextPanel, setNextPanel] = createSignal<string | null>(null);
 
-  const getPanelIds = (): string[] => {
-    const panelIds: string[] = panelStore
-      .get(panelLayoutCtx.key)![0]()
-      .map((panel) => {
-        return panel.id;
-      })!;
-    return panelIds;
-  };
-
-  const getNextPanel = (panelIds: string[], mouseX: number): number | null => {
-    let nextPanel: number | null = null;
-    panelIds.forEach((panelId, index) => {
+  const getNextPanel = (
+    panelIds: string[],
+    mouseX: number,
+    mouseY: number,
+  ): string | null => {
+    let nextPanel: string | null = null;
+    for (let i = 0; i < panelIds.length; i++) {
+      const panelId = panelIds[i];
       const panel = document.getElementById(`tabs:${panelId}`);
-      if (
-        mouseX >= panel!.offsetLeft! &&
-        mouseX <= panel!.offsetLeft + panel!.offsetWidth
-      ) {
-        nextPanel = index;
+      if (panel) {
+        const clientRect = panel.getBoundingClientRect();
+        if (clientRect.left < mouseX && mouseX < clientRect.right) {
+          if (clientRect.top < mouseY && mouseY < clientRect.bottom) {
+            nextPanel = panelId;
+            break;
+          }
+        }
       }
-    });
+    }
     return nextPanel;
   };
 
@@ -65,20 +65,24 @@ export function Panel(props: JSX.HTMLAttributes<HTMLDivElement>) {
         <PanelContext.Provider
           value={{
             id: panelLayoutCtx.id,
-            onDraggingTab: (tabLocation, mouseX) => {
+            onDraggingTab: (tabLocation, mouseX, mouseY) => {
               if (tabLocation !== currentDraggingTabLocation()) {
                 setCurrentDraggingTabLocation(tabLocation);
                 setIsDragging(true);
               }
 
-              if (nextPanel() !== getNextPanel(getPanelIds(), mouseX)) {
-                setNextPanel(getNextPanel(getPanelIds(), mouseX));
+              if (
+                nextPanel() !== getNextPanel(getTabStoreKeys(), mouseX, mouseY)
+              ) {
+                setNextPanel(getNextPanel(getTabStoreKeys(), mouseX, mouseY));
               }
             },
             onTabDragEnd: (newPanelKey) => {
               if (
                 currentDraggingTabLocation() === "leftSplitter" ||
-                currentDraggingTabLocation() === "rightSplitter"
+                currentDraggingTabLocation() === "rightSplitter" ||
+                currentDraggingTabLocation() === "topSplitter" ||
+                currentDraggingTabLocation() === "bottomSplitter"
               ) {
                 panelLayoutCtx.onCreatePanel?.(
                   currentDraggingTabLocation(),
@@ -102,8 +106,8 @@ export function Panel(props: JSX.HTMLAttributes<HTMLDivElement>) {
             "pointer-events": "none",
             "z-index": "1",
             width:
-              currentDraggingTabLocation() === "centerSplitter" ||
-              currentDraggingTabLocation() === "otherPanel"
+              currentDraggingTabLocation() !== "leftSplitter" &&
+              currentDraggingTabLocation() !== "rightSplitter"
                 ? `${document.getElementById(`tabs:${panelLayoutCtx.id}`)!.offsetWidth}px`
                 : `${
                     document.getElementById(`tabs:${panelLayoutCtx.id}`)!
@@ -124,17 +128,50 @@ export function Panel(props: JSX.HTMLAttributes<HTMLDivElement>) {
               currentDraggingTabLocation() === "tabList"
                 ? "0%"
                 : "10%",
-            height: `${
-              document.getElementById(`tabs:${panelLayoutCtx.id}`)!.offsetHeight
-            }px`,
+            height:
+              currentDraggingTabLocation() === "topSplitter" ||
+              currentDraggingTabLocation() === "bottomSplitter"
+                ? `${
+                    (document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                      .offsetHeight -
+                      document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
+                        .offsetHeight) *
+                    0.5
+                  }px`
+                : currentDraggingTabLocation() === "otherPanel"
+                  ? `${
+                      document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                        .offsetHeight
+                    }px`
+                  : `${
+                      document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                        .offsetHeight -
+                      document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
+                        .offsetHeight
+                    }px`,
             top:
               currentDraggingTabLocation() !== "otherPanel"
-                ? `${
-                    document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
-                      .offsetHeight
-                  }px`
+                ? currentDraggingTabLocation() === "bottomSplitter"
+                  ? `${
+                      document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                        .offsetTop +
+                      document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
+                        .offsetHeight +
+                      (document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                        .offsetHeight -
+                        document.getElementById(
+                          `tabs:${panelLayoutCtx.id}:list`,
+                        )!.offsetHeight) *
+                        0.5
+                    }px`
+                  : `${
+                      document.getElementById(`tabs:${panelLayoutCtx.id}`)!
+                        .offsetTop +
+                      document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
+                        .offsetHeight
+                    }px`
                 : `${
-                    document.getElementById(`tabs:${panelLayoutCtx.id}:list`)!
+                    document.getElementById(`tabs:${panelLayoutCtx.id}`)!
                       .offsetTop
                   }px`,
             position: "absolute",
@@ -148,28 +185,23 @@ export function Panel(props: JSX.HTMLAttributes<HTMLDivElement>) {
           currentDraggingTabLocation() === "otherPanel" &&
           isDragging() &&
           nextPanel() !== null &&
-          document.getElementById(`tabs:${getPanelIds()[nextPanel()!]}`)
+          document.getElementById(`tabs:${nextPanel()}`)
         }
       >
         <Stack
           style={{
             width: `${
-              document.getElementById(`tabs:${getPanelIds()[nextPanel()!]}`)!
-                .offsetWidth
+              document.getElementById(`tabs:${nextPanel()}`)!.offsetWidth
             }px`,
             left: `${
-              document.getElementById(`tabs:${getPanelIds()[nextPanel()!]}`)!
-                .offsetLeft
+              document.getElementById(`tabs:${nextPanel()}`)!.offsetLeft
             }px`,
             opacity: "10%",
             height: `${
-              document.getElementById(`tabs:${getPanelIds()[nextPanel()!]}`)!
-                .offsetHeight
+              document.getElementById(`tabs:${nextPanel()}`)!.offsetHeight
             }px`,
             top: `${
-              document.getElementById(
-                `tabs:${getPanelIds()[nextPanel()!]}:list`,
-              )!.offsetTop
+              document.getElementById(`tabs:${nextPanel()}`)!.offsetTop
             }px`,
             position: "absolute",
             "z-index": 10,

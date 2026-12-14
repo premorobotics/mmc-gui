@@ -33,11 +33,11 @@ Connect to an MMC server to watch line, driver, axis and carrier states in real 
 
 - The app opens **three** `ws://<IP>:<Port>` WebSockets to one server at the same time.
 
-  | Socket | Purpose |
-  | --- | --- |
-  | Monitoring | Line config and server name requests, status polling |
-  | Command | Commands sent from the system view, Carriers and Scenario |
-  | Clear Error | Automatic error clearing (Control tab) |
+  | Socket      | Purpose                                                   |
+  | ----------- | --------------------------------------------------------- |
+  | Monitoring  | Line config and server name requests, status polling      |
+  | Command     | Commands sent from the system view, Carriers and Scenario |
+  | Clear Error | Automatic error clearing (Control tab)                    |
 
 - Messages use the Protobuf format from [mmc-api](https://github.com/pmotionf/mmc-api).
   Each request times out after **1 second**.
@@ -51,11 +51,11 @@ Connect to an MMC server to watch line, driver, axis and carrier states in real 
 
 ### Connect tab
 
-| Area | Description |
-| --- | --- |
-| **IP / Port inputs + Connect** | Connect to a server entered manually. The button changes from `Connect` → `Connecting` (spinner) → `Disconnect`. If connecting takes longer than 3 seconds, a **Too long? Click to cancel** link appears. |
-| **Scan Server → Scan** | The Rust command `get_server_addrs` lists the **/24 subnet (254 addresses)** of the PC's IPv4 address, and the app tries **port 443** on every address in parallel. Servers that respond are listed as **Name / IP / Port**; if none are found, `Not found.` is shown. Scan results are not saved. |
-| **Recent (IP history)** | Each successfully connected server is added to the top together with its name (duplicates by IP + port are removed). Remove an entry with the X that appears on hover; addresses that fail to connect are removed automatically. The list is saved under the `ipHistory` key in the Tauri `store.json` and loaded on the next launch. |
+| Area                           | Description                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **IP / Port inputs + Connect** | Connect to a server entered manually. The button changes from `Connect` → `Connecting` (spinner) → `Disconnect`. If connecting takes longer than 3 seconds, a **Too long? Click to cancel** link appears.                                                                                                                             |
+| **Scan Server → Scan**         | The Rust command `get_server_addrs` lists the **/24 subnet (254 addresses)** of the PC's IPv4 address, and the app tries **port 443** on every address in parallel. Servers that respond are listed as **Name / IP / Port**; if none are found, `Not found.` is shown. Scan results are not saved.                                    |
+| **Recent (IP history)**        | Each successfully connected server is added to the top together with its name (duplicates by IP + port are removed). Remove an entry with the X that appears on hover; addresses that fail to connect are removed automatically. The list is saved under the `ipHistory` key in the Tauri `store.json` and loaded on the next launch. |
 
 - Click a row in either list to connect to that server. If another server is connected, it is disconnected first.
 - After connecting, the app fetches the track configuration (lines, number of axes, carrier/axis length, drivers)
@@ -80,19 +80,19 @@ Each line is shown as an accordion (all expanded by default). Lines can be reord
 
 **Line menu (`…`)**
 
-| Item | Description |
-| --- | --- |
+| Item                                | Description                                                                                                                                          |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Speed % / Acceleration % + Save** | Save is enabled once a value changes. These values are **stored in the GUI only** and are sent to the server with later Push / Pull / Move commands. |
-| **Calibrate** | Calibrates the line. Enabled only when the line has no carriers and a hall alarm is active **on axis 1 only**. |
+| **Calibrate**                       | Calibrates the line. Enabled only when the line has no carriers and a hall alarm is active **on axis 1 only**.                                       |
 
 **Axis menu (`…`)**
 
-| Command | Inputs | Description |
-| --- | --- | --- |
-| **Push** | Direction (default Forward) | Pushes a carrier out from the axis. |
-| **Pull** | Carrier ID (empty = 0), Direction (default Backward) | Pulls a carrier in. While the axis is waiting for a pull, the button becomes **Stop** (Stop Pull). |
-| **Initialize** | Direction (default Forward), Carrier ID, Link Axis (None / Left / Right) | Initializes the carrier on the axis. |
-| **Deinitialize** | - | Replaces Initialize when a carrier is on the axis. |
+| Command          | Inputs                                                                   | Description                                                                                        |
+| ---------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| **Push**         | Direction (default Forward)                                              | Pushes a carrier out from the axis.                                                                |
+| **Pull**         | Carrier ID (empty = 0), Direction (default Backward)                     | Pulls a carrier in. While the axis is waiting for a pull, the button becomes **Stop** (Stop Pull). |
+| **Initialize**   | Direction (default Forward), Carrier ID, Link Axis (None / Left / Right) | Initializes the carrier on the axis.                                                               |
+| **Deinitialize** | -                                                                        | Replaces Initialize when a carrier is on the axis.                                                 |
 
 While a command is being sent, its button shows a spinner, and Push / Pull on other axes and the line's Save / Calibrate are disabled.
 
@@ -107,18 +107,18 @@ While a command is being sent, its button shows a spinner, and Push / Pull on ot
 ### Control tab
 
 - **Clear Errors Automatically** switch (off by default): clears non-critical errors automatically.
-- On every poll, for each line that *has driver errors but no axis error (overcurrent)*, the app sends
+- On every poll, for each line that _has driver errors but no axis error (overcurrent)_, the app sends
   `ClearErrors(line)` over the Clear Error socket. Axis errors are never cleared automatically.
 
 ### Carriers tab
 
 Enabled when at least one carrier exists. Each line has an accordion with a move form for every carrier.
 
-| Input | Description |
-| --- | --- |
+| Input                   | Description                                                                                                                  |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | **Target** value + kind | Choose `axis` (axis number), `distance` (relative to the current position) or `location` (absolute position). Default: axis. |
-| **Control Mode** | Position / Velocity |
-| **Move** (or Enter) | Sends a Move command using the line's Speed / Acceleration. |
+| **Control Mode**        | Position / Velocity                                                                                                          |
+| **Move** (or Enter)     | Sends a Move command using the line's Speed / Acceleration.                                                                  |
 
 ### Scenario tab
 
@@ -137,21 +137,23 @@ Enabled only while connected to a server. Build a sequence by dragging command b
 
 **Blocks and their fields** (new blocks start with Line 1, Axis 1, Carrier 0, Direction FORWARD)
 
-| Block | Fields |
-| --- | --- |
-| Initialize | Line, Axis, Direction, Carrier (no Link Axis option) |
-| Deinitialize | Line, Axis |
-| Push | Line, Axis, Direction |
-| Pull | Line, Axis, Direction, Carrier |
-| Move | Line, Carrier, Target (axis / location / distance), Value — control mode is fixed to Position |
-| Wait Initialize Completed / Wait Move Completed | Line, Carrier (1 or higher), Time-out (ms; empty or 0 = wait forever) |
+| Block                                           | Fields                                                                                        |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| Initialize                                      | Line, Axis, Direction, Carrier (no Link Axis option)                                          |
+| Deinitialize                                    | Line, Axis                                                                                    |
+| Push                                            | Line, Axis, Direction                                                                         |
+| Pull                                            | Line, Axis, Direction, Carrier                                                                |
+| Move                                            | Line, Carrier, Target (axis / location / distance), Value — control mode is fixed to Position |
+| Wait Initialize Completed / Wait Move Completed | Line, Carrier (1 or higher), Time-out (ms; empty or 0 = wait forever)                         |
 
 **Editing**
+
 - Dropping a block onto an existing block inserts it at that position; otherwise it is appended to the end.
 - Drag blocks to reorder them, and delete one with the X that appears on hover.
 - Speed / Acceleration are copied from the line's settings when a block is created or its Line is changed.
 
 **Running**
+
 - **Start** runs the blocks from top to bottom, then starts again from the first block.
 - The running block is highlighted with a border, and the sequence cannot be edited while running.
 - A Wait block waits until the given carrier reaches the given state.
@@ -213,32 +215,32 @@ while each graph keeps its own y range.
 
 Controls in each graph's header:
 
-| Control | Action |
-| --- | --- |
-| Graph name | Click to rename. |
-| **Split** | Moves the series ticked in the legend's **Select** mode into a new graph directly below. |
-| Checkbox + **Merge** | Tick 2 or more graphs and click Merge to combine them. The y range becomes the overlap of the merged graphs' ranges. |
-| **Reorder Graph** (⋮⋮) | Appears when there are 2 or more graphs; drag it to reorder. |
-| **Reset** | Only on the first graph. Puts all series back into a single graph (colors and visibility are kept). |
-| **Save** | See [Saving to CSV](#saving-to-csv) below. |
+| Control                | Action                                                                                                               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Graph name             | Click to rename.                                                                                                     |
+| **Split**              | Moves the series ticked in the legend's **Select** mode into a new graph directly below.                             |
+| Checkbox + **Merge**   | Tick 2 or more graphs and click Merge to combine them. The y range becomes the overlap of the merged graphs' ranges. |
+| **Reorder Graph** (⋮⋮) | Appears when there are 2 or more graphs; drag it to reorder.                                                         |
+| **Reset**              | Only on the first graph. Puts all series back into a single graph (colors and visibility are kept).                  |
+| **Save**               | See [Saving to CSV](#saving-to-csv) below.                                                                           |
 
 ### Mouse and keyboard
 
 Choose a cursor mode in the toolbox above the legend. Shortcuts apply **only while the key is held down**.
 
-| Mode | Shortcut | Left drag |
-| --- | --- | --- |
-| **Plot Panning** (default) | - | Moves the graph. X moves on all graphs, Y only on the current graph. |
-| **Horizontal Zoom** | `Shift` | Zooms into the dragged x range (all graphs). |
-| **Vertical Zoom** | `Ctrl` | Zooms into the dragged y range (current graph). |
-| **Cursor Lock** | `Alt` | A click locks the cursor so legend values stop updating. A click in any other mode releases it. |
+| Mode                       | Shortcut | Left drag                                                                                       |
+| -------------------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| **Plot Panning** (default) | -        | Moves the graph. X moves on all graphs, Y only on the current graph.                            |
+| **Horizontal Zoom**        | `Shift`  | Zooms into the dragged x range (all graphs).                                                    |
+| **Vertical Zoom**          | `Ctrl`   | Zooms into the dragged y range (current graph).                                                 |
+| **Cursor Lock**            | `Alt`    | A click locks the cursor so legend values stop updating. A click in any other mode releases it. |
 
-| Action | Result |
-| --- | --- |
-| Mouse wheel | Zooms the x axis around the cursor (all graphs). In Vertical mode or with `Ctrl` held, zooms the current graph's y axis. |
-| Double-click | Restores the full x range (the y axis in Vertical mode). |
-| **Zoom Reset** button | Restores the full x range and the current graph's initial y range. |
-| Tooltip | Shows `name: value` for series passing near the pointer. |
+| Action                | Result                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Mouse wheel           | Zooms the x axis around the cursor (all graphs). In Vertical mode or with `Ctrl` held, zooms the current graph's y axis. |
+| Double-click          | Restores the full x range (the y axis in Vertical mode).                                                                 |
+| **Zoom Reset** button | Restores the full x range and the current graph's initial y range.                                                       |
+| Tooltip               | Shows `name: value` for series passing near the pointer.                                                                 |
 
 Zooming and panning never go beyond the original data range.
 
@@ -271,14 +273,14 @@ The **Save** button on each graph saves the data you are currently looking at to
 
 ## Tech stack
 
-| Area | Technology |
-| --- | --- |
+| Area          | Technology                                                                     |
+| ------------- | ------------------------------------------------------------------------------ |
 | Desktop shell | Tauri 2 (Rust) — plugins: dialog, fs, store, shell, os, tcp, pty, window-state |
-| Frontend | SolidJS, @solidjs/router, Vite |
-| UI / styling | Park UI (Ark UI), Panda CSS, Tabler Icons |
-| Communication | WebSocket + Protobuf (`@bufbuild/protobuf`, `buf`) |
-| Graphs | uPlot, udsv (CSV parser) |
-| Testing | Vitest (jsdom, vitest-canvas-mock) |
+| Frontend      | SolidJS, @solidjs/router, Vite                                                 |
+| UI / styling  | Park UI (Ark UI), Panda CSS, Tabler Icons                                      |
+| Communication | WebSocket + Protobuf (`@bufbuild/protobuf`, `buf`)                             |
+| Graphs        | uPlot, udsv (CSV parser)                                                       |
+| Testing       | Vitest (jsdom, vitest-canvas-mock)                                             |
 
 ## Project structure
 
