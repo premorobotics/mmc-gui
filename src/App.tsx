@@ -303,6 +303,7 @@ function App(props: RouteSectionProps) {
         </div>
       </div>
       <div
+        id="main-container"
         style={{
           width: "100vw",
           height: `calc(100vh - ${navbarHeight})`,
