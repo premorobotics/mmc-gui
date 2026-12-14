@@ -4,21 +4,16 @@ import * as Tabs from "~/components/ui/tabs.tsx";
 import { IconButton } from "~/components/ui/icon-button.tsx";
 import { IconPlus, IconX } from "@tabler/icons-solidjs";
 import { createSignal } from "solid-js";
-import * as Editable from "../ui/editable.tsx";
+import * as Editable from "~/components/ui/editable.tsx";
 import { Show } from "solid-js/web";
 import { createDraggable } from "@neodrag/solid";
 //@ts-ignore Has an Any type error
 import { Stack } from "styled-system/jsx/stack.mjs";
 import { createEffect } from "solid-js";
-import { Text } from "../ui/text.tsx";
-import { tabStore } from "~/store/GlobalState.ts";
-import { TabContext } from "./TabList.tsx";
+import { Text } from "~/components/ui/text.tsx";
+import { tabStore } from "~/stores/layout/layout.ts";
+import { TabContext } from "./TabTypes.ts";
 import { css } from "styled-system/css/css";
-
-export type TabType = {
-  id: string;
-  tabName: string;
-};
 
 export type TabProps = JSX.HTMLAttributes<HTMLDivElement> & {
   key: string;
@@ -135,7 +130,7 @@ export function Tab(props: TabProps) {
       height="2rem"
       gap="0"
       width={`100%`}
-      background="gray.2"
+      background="gray.3"
       style={{ padding: "0" }}
       onKeyUp={(e) => {
         if (e.key === "Escape") {
@@ -241,10 +236,10 @@ export function Tab(props: TabProps) {
                       : "0px 1px 0px 0px"
                   }
                   borderColor={"bg.disabled"}
-                  background="gray.2"
+                  background="transparent"
                   opacity="0.7"
                   _selected={{
-                    background: "gray.1",
+                    background: "gray.2",
                     opacity: "1",
                   }}
                   _hover={{

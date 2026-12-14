@@ -25,7 +25,7 @@ import {
   monitoringInputs,
   setDetectedServer,
   setIpHistory,
-} from "~/store/GlobalState.ts";
+} from "~/stores/monitoring.ts";
 import { createStore } from "solid-js/store";
 import { IpAddress } from "~/features/Monitoring/MonitoringSidebar/IpHistory.tsx";
 import * as Tabs from "~/components/ui/tabs.tsx";

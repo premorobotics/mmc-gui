@@ -1,32 +1,29 @@
-import { Panel } from "~/components/Panel/Panel";
-import { PanelLayout } from "~/components/Panel/PanelLayout";
-import { TabContext, TabList } from "~/components/Tab/TabList";
-import { Pages, tabStore } from "~/store/GlobalState";
-import { LogViewerTabPageContent } from "../features/LogViewer/LogViewerTabPageContent";
-import { open } from "@tauri-apps/plugin-dialog";
+import { Panel } from "~/components/workspace/Panel/Panel";
+import { PanelLayout } from "~/components/workspace//Panel/PanelLayout";
+import { TabList } from "~/components/workspace/Tab/TabList";
+import { Pages } from "~/stores/pages";
+import { LogViewerTabPageContent } from "~/features/LogViewer/LogViewerTabPageContent";
 import { toaster } from "~/components/ui/toast.tsx";
+import { FileHandler } from "~/features/LogViewer/FileHandler";
+import {
+  addNewTab,
+  generateNewLogViewerTab,
+} from "~/features/LogViewer/TabFactory";
 
 function LogViewer() {
-  async function openFileDialog(): Promise<{
-    id: string;
-    filePath: string;
-  } | null> {
-    const path = await open({
-      multiple: false,
-      filters: [{ name: "CSV", extensions: ["csv"] }],
-    });
-
-    if (!path) {
-      return null;
+  const fileHandler = new FileHandler();
+  async function createLogViewerTab(key: string) {
+    try {
+      const filePath = await fileHandler.openFileDialog("csv");
+      const newTab = generateNewLogViewerTab(filePath);
+      addNewTab(key, newTab);
+    } catch (e) {
+      toaster.create({
+        title: "Log viewer tab failed",
+        description: e as string,
+        type: "error",
+      });
     }
-
-    const extensions = path.slice(path.length - 4, path.length);
-    if (extensions !== ".csv") {
-      return null;
-    }
-
-    const tabId = crypto.randomUUID();
-    return { id: tabId, filePath: path.replaceAll("\\", "/") };
   }
 
   return (
@@ -35,42 +32,7 @@ function LogViewer() {
         <Panel>
           <TabList
             onCreateTab={async (key) => {
-              const newTabInfo = await openFileDialog();
-              if (!newTabInfo) {
-                toaster.create({
-                  title: "Invalid File",
-                  description: "The file is invalid.",
-                  type: "error",
-                });
-                return;
-              }
-
-              const newTab: TabContext = {
-                tab: {
-                  id: newTabInfo.id,
-                  tabName: newTabInfo.filePath
-                    .replaceAll("\\", "/")
-                    .match(/[^?!//]+$/!)!
-                    .toString()
-                    .slice(0, -4) as string,
-                },
-                tabPage: {
-                  logViewerTabPage: {
-                    filePath: newTabInfo.filePath.replaceAll("\\", "/"),
-                    plotSplitIndex: [],
-                    plotContext: [],
-                    plotXScale: [0, 0],
-                  },
-                },
-              };
-
-              if (tabStore.has(key)) {
-                const tabCtx = tabStore.get(key)!;
-                tabCtx[1]({
-                  tabContext: [...tabCtx[0].tabContext, newTab],
-                  focusedTab: newTab.tab.id,
-                });
-              }
+              await createLogViewerTab(key);
             }}
           >
             <LogViewerTabPageContent />
