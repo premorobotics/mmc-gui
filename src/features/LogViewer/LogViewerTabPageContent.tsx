@@ -9,7 +9,7 @@ import {
 } from "solid-js";
 import { createStore, reconcile } from "solid-js/store";
 import { Plot } from "./Plot/Plot";
-import { PlotContext, LegendStroke } from "./Plot/PlotTypes";
+import { PlotContext } from "./Plot/PlotTypes";
 import { IconButton } from "~/components/ui/icon-button";
 import {
   IconFileDownload,
@@ -22,10 +22,10 @@ import { Stack } from "styled-system/jsx";
 import { Text } from "~/components/ui/text";
 import * as Checkbox from "~/components/ui/checkbox";
 import { Tooltip } from "~/components/ui/tooltip";
-import { tabStore } from "~/store/GlobalState.ts";
+import { tabStore } from "~/stores/layout/layout";
 import { on } from "solid-js";
-
-import { TabContext, TabPageContext } from "~/components/Tab/TabList";
+import { LegendStroke } from "./Plot/PlotTypes";
+import { TabPageContext } from "~/components/workspace/Tab/TabList";
 import { CreateToasterReturn } from "@ark-ui/solid";
 import { FileHandler } from "./FileHandler";
 import { createDraggable } from "@neodrag/solid";
@@ -33,6 +33,8 @@ import { css } from "styled-system/css";
 import { Portal } from "solid-js/web";
 import * as Editable from "~/components/ui/editable";
 import { Spinner } from "~/components/ui/spinner";
+import { TabContext } from "~/components/workspace/Tab/TabTypes";
+import { toUnixSeconds } from "./Plot/TimeFormat";
 
 export type ErrorMessage = {
   title: string;
@@ -312,12 +314,24 @@ export function LogViewerTabPageContent() {
 
   const [header, setHeader] = createSignal<string[]>([]);
   const [series, setSeries] = createSignal<number[][]>([]);
+  const [timestamp, setTimestamp] = createSignal<number[]>();
 
   const prepareCsvFile = async () => {
     try {
       const csvFile = await fileHandler.readCsvFile(filePath());
-      setSeries(csvFile.series);
-      setHeader(csvFile.header);
+      let header = csvFile.header;
+      let series = csvFile.series;
+      if (csvFile.header.includes("timestamp")) {
+        const findTimeStamp = csvFile.header.findIndex(
+          (str) => str === "timestamp",
+        );
+        setTimestamp(toUnixSeconds(series[findTimeStamp]));
+        header = header.filter((_, i) => i !== findTimeStamp);
+        series = series.filter((_, i) => i !== findTimeStamp);
+      }
+      setHeader(header);
+      setSeries(series);
+
       if (csvFile.enumSeriesMap) {
         setEnumMappings(csvFile.enumSeriesMap);
       }
@@ -1016,6 +1030,7 @@ export function LogViewerTabPageContent() {
                     <Plot
                       id={currentID()}
                       group={tabPageProps.tabId}
+                      timestamp={timestamp()}
                       legendPanelMinWidth={legendPanelMinWidth()}
                       header={currentHeader}
                       series={currentItems}

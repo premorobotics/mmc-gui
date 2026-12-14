@@ -13,7 +13,7 @@ import { createStore, reconcile, unwrap } from "solid-js/store";
 import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 
-import { GlobalStateContext } from "~/store/GlobalState";
+import { GlobalStateContext } from "~/stores/global-state";
 import { IconButton } from "~/components/ui/icon-button";
 import {
   IconChevronLeftPipe,
@@ -47,6 +47,7 @@ export type PlotProps = JSX.HTMLAttributes<HTMLDivElement> & {
   group?: string;
   header: string[];
   series: number[][];
+  timestamp?: number[];
   legendPanelMinWidth?: number;
   enumMapping?: Map<string, Map<number, string>>;
   context?: PlotContext;
@@ -65,6 +66,7 @@ export function Plot(props: PlotProps) {
   const [, rest] = splitProps(props, [
     "header",
     "series",
+    "timestamp",
     "group",
     "legendPanelMinWidth",
     "enumMapping",
@@ -130,7 +132,12 @@ export function Plot(props: PlotProps) {
   });
 
   const { checkDotFilter } = createDotFilter({
-    xScale: () => props.xScale ?? [0, props.series[0].length - 1],
+    xScale: () => {
+      if (props.xScale) return props.xScale;
+      const ts = props.timestamp;
+      if (ts && ts.length > 0) return [ts[0], ts[ts.length - 1]];
+      return [0, props.series[0].length - 1];
+    },
     ctx,
     plot: () => plot,
   });
@@ -186,6 +193,15 @@ export function Plot(props: PlotProps) {
       props.onLegendShrinkChange?.(newStatus),
   });
 
+  const xValue = () => {
+    if (props.timestamp) return props.timestamp;
+    const defaultXValue = Array.from(
+      { length: props.series[0].length },
+      (_, i) => i,
+    );
+    return defaultXValue;
+  };
+
   return (
     <>
       <Splitter.Root
@@ -220,7 +236,7 @@ export function Plot(props: PlotProps) {
                 setRender(true);
               }}
               onCursorMove={(e) => {
-                setCursorIdx(e.cursor.xValue);
+                setCursorIdx(e.cursor.idx);
               }}
               cursor={{
                 sync: {
@@ -233,14 +249,14 @@ export function Plot(props: PlotProps) {
                 },
               }}
               autoResize={true}
-              axes={toAxesOptions(color())}
+              axes={toAxesOptions(color(), props.timestamp !== undefined)}
               data={[
-                Array.from({ length: props.series[0].length }, (_, i) => i), // x values
+                xValue(), // x values
                 ...props.series,
               ]}
               scales={{
                 x: {
-                  time: false,
+                  time: props.timestamp ? true : false,
                 },
               }}
               series={
@@ -248,7 +264,7 @@ export function Plot(props: PlotProps) {
                   ? plot.series
                   : [
                       {
-                        label: "Cycle",
+                        label: props.timestamp ? "timestamp" : "Cycle",
                         stroke: "#ffffff",
                       },
                       ...props.header.map((_, index) => {
@@ -368,6 +384,7 @@ export function Plot(props: PlotProps) {
                   ctx={ctx}
                   setCtx={setCtx}
                   plot={plot!}
+                  hasTimestamp={props.timestamp !== undefined}
                   onContextChange={(newCtx) => {
                     props.onContextChange?.(structuredClone(unwrap(newCtx)));
                   }}

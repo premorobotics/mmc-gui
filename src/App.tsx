@@ -24,16 +24,15 @@ import {
 import {
   globalState,
   GlobalStateContext,
-  page,
-  Pages,
   setGlobalState,
-  setPage,
   Theme,
+} from "./stores/global-state.ts";
+import {
   setApiVersion,
   apiVersion,
   setIpHistory,
-} from "./store/GlobalState.ts";
-
+} from "./stores/monitoring.ts";
+import { page, setPage, Pages } from "./stores/pages.ts";
 import { Text } from "~/components/ui/text.tsx";
 
 //@ts-ignore This file is generate after run compiler.

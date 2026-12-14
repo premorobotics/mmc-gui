@@ -3,7 +3,7 @@ import {
   MonitoringInputs,
   detectedServer,
   setDetectedServer,
-} from "~/store/GlobalState";
+} from "~/stores/monitoring";
 import { IpAddress, IpHistory } from "./IpHistory";
 import { createEffect, onCleanup, Setter } from "solid-js";
 import { Button } from "~/components/ui/button";
