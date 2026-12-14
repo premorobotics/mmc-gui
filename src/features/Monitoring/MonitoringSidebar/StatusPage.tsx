@@ -19,7 +19,7 @@ export const StatusPage = (props: StatusPageProps) => {
   return (
     <>
       <Text fontWeight="bold" textStyle="lg" marginBottom="0.5em">
-        Status
+        Errors
       </Text>
       <Show
         when={props.systemErrors.length > 0}

@@ -85,15 +85,8 @@ export function Legend() {
         alignItems: "center",
         columnGap: "1rem",
         rowGap: "0.25rem",
-        paddingX: "1rem",
-        paddingY: "0.4rem",
-        borderBottomWidth: "1px",
         fontSize: "xs",
         color: "fg.muted",
-        background: "gray.2",
-        position: "sticky",
-        top: "0",
-        zIndex: "1",
       })}
     >
       <For each={items}>
