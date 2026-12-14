@@ -20,7 +20,6 @@ import {
 import { createStore } from "solid-js/store";
 import { IpAddress } from "~/features/Monitoring/MonitoringSidebar/IpHistory.tsx";
 import * as Tabs from "~/components/ui/tabs.tsx";
-import { ControlPage } from "../features/Monitoring/MonitoringSidebar/ControlPage.tsx";
 import {
   ConnectState,
   ConnectPage,
@@ -58,20 +57,17 @@ function Monitoring() {
   const [lines, setLines] = createStore<LineConfig[]>([]);
   const [systems, setSystems] = createStore<Line[]>([]);
 
-  const [isAutoClearMode, setIsAutoClearMode] = createSignal<boolean>(false);
   const [connectState, setConnectState] = createSignal<ConnectState>(
     ConnectState.Disconnected,
   );
 
   const commandServerHandler = new MmcCommandWebsocket();
-  const clearErrorSocket = new MmcCommandWebsocket();
   const monitoringServerHandler = new MonitoringWebsocket();
 
   onCleanup(async () => {
     if (lines.length > 0) {
       await Promise.allSettled([
         monitoringServerHandler.disconnect(),
-        clearErrorSocket.disconnect(),
         commandServerHandler.disconnect(),
       ]);
       setSendingCmd(null);
@@ -92,7 +88,6 @@ function Monitoring() {
                 try {
                   await Promise.allSettled([
                     monitoringServerHandler.disconnect(),
-                    clearErrorSocket.disconnect(),
                     commandServerHandler.disconnect(),
                   ]);
                 } catch (err) {
@@ -123,49 +118,8 @@ function Monitoring() {
 
   const getSystemInfo = async (lineIds: number[]): Promise<void> => {
     const systemInfo = await monitoringServerHandler.getSystemInfo(lineIds);
-    if (systemInfo) {
-      if (isAutoClearMode()) {
-        let lineId = lines[0].id;
-        for await (const system of systemInfo) {
-          if (system.driverErrors && hasError(system.driverErrors)) {
-            if (!system.axisErrors || !hasError(system.axisErrors)) {
-              await clearErrorSocket.clearError(lineId);
-            }
-          }
-          lineId++;
-        }
-      }
-    }
     setSystems(reconcile(systemInfo));
     return Promise.resolve();
-  };
-
-  const hasError = (systemErrors: object[]): boolean => {
-    const findErrorFields = systemErrors.map((errors) =>
-      findErrorField(errors),
-    );
-    return findErrorFields.includes(true);
-  };
-
-  const findErrorField = (errors: object): boolean => {
-    const values = Object.values(errors);
-    let findError: boolean = false;
-
-    for (let i = 0; i < values.length; i++) {
-      const val = values[i];
-      if (typeof val === "boolean") {
-        if (val) {
-          findError = true;
-          break;
-        }
-      } else if (typeof val === "object") {
-        if (findErrorField(val)) {
-          findError = true;
-          break;
-        }
-      }
-    }
-    return findError;
   };
 
   const [showConnectPage, setRender] = createSignal<boolean>(false);
@@ -257,7 +211,6 @@ function Monitoring() {
   const tabTriggerMeta: { label: string; disabled?: () => boolean }[] = [
     { label: "Connect" },
     { label: "Status" },
-    { label: "Control" },
     {
       label: "Carriers",
       disabled: () =>
@@ -534,7 +487,6 @@ function Monitoring() {
                       // Connect all clients to the server
                       await Promise.all([
                         monitoringServerHandler.connect(ip, port),
-                        clearErrorSocket.connect(ip, port),
                         commandServerHandler.connect(ip, port),
                       ]);
                       const serverResponse: LineConfig[] = (
@@ -571,7 +523,6 @@ function Monitoring() {
                   }}
                   onCancelConnect={() => {
                     monitoringServerHandler.cancelConnect();
-                    clearErrorSocket.cancelConnect();
                     commandServerHandler.cancelConnect();
                   }}
                   onDisconnectServer={async () => {
@@ -580,7 +531,6 @@ function Monitoring() {
                     try {
                       await Promise.allSettled([
                         monitoringServerHandler.disconnect(),
-                        clearErrorSocket.disconnect(),
                         commandServerHandler.disconnect(),
                       ]);
                     } catch (e) {
@@ -593,19 +543,6 @@ function Monitoring() {
               </Show>
             </Tabs.Content>
             <Tabs.Content
-              value="Control"
-              style={{
-                width: "100%",
-                height: "100%",
-                padding: "0.5rem 1rem 0rem 1rem ",
-              }}
-            >
-              <ControlPage
-                isAutoMode={isAutoClearMode()}
-                changeAutoMode={setIsAutoClearMode}
-              />
-            </Tabs.Content>
-            <Tabs.Content
               value="Status"
               overflowY="auto"
               style={{
@@ -616,7 +553,7 @@ function Monitoring() {
             >
               <StatusPage
                 systemErrors={systemErrors()}
-                clearErrorAuto={isAutoClearMode()}
+                clearErrorAuto={false}
               />
             </Tabs.Content>
             <Tabs.Content
