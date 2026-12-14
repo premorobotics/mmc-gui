@@ -2,6 +2,7 @@ import { JSX, useContext, createContext } from "solid-js";
 import { For, Show } from "solid-js/web";
 import * as Accordion from "~/components/ui/accordion.tsx";
 import { ChevronDownIcon } from "lucide-solid";
+import { IconAlertCircle } from "@tabler/icons-solidjs";
 import { Stack } from "styled-system/jsx/stack";
 import { Text } from "~/components/ui/text.tsx";
 import { Tooltip } from "~/components/ui/tooltip.tsx";
@@ -33,6 +34,9 @@ export function useLineContext() {
   const context = useContext(LineContext);
   return context;
 }
+
+const plural = (count: number, singular: string, pluralForm?: string) =>
+  `${count} ${count === 1 ? singular : (pluralForm ?? `${singular}s`)}`;
 
 export function Line(props: LineProps) {
   const findErrorField = (error: object): string[] => {
@@ -76,6 +80,19 @@ export function Line(props: LineProps) {
     });
     return errorStates;
   };
+
+  const errorStatus = () =>
+    props.system
+      ? showErrorStatus(
+          props.system.axisErrors ?? [],
+          props.system.driverErrors ?? [],
+        )
+      : [];
+  const errorCount = () =>
+    errorStatus()
+      .map((status) => status.error.length)
+      .reduce((a, b) => a + b, 0);
+  const carrierCount = () => props.system?.carrierState?.length ?? 0;
 
   const isSendingCommand = () => props.sendingCommand;
   const disableCalibrateButton = () => props.disableCalibrateButton;
@@ -142,28 +159,29 @@ export function Line(props: LineProps) {
           }
           positioning={{ placement: "bottom-start" }}
         >
-          <Text>{props.line.name}</Text>
+          <Text fontWeight="bold">{props.line.name}</Text>
         </Tooltip>
 
-        <Show
-          when={
-            (props.system &&
-              props.system.axisErrors &&
-              findErrorField(props.system.axisErrors).length > 0) ||
-            (props.system &&
-              props.system.driverErrors &&
-              findErrorField(props.system.driverErrors).length > 0)
-          }
+        <Text
+          textStyle="xs"
+          color="fg.muted"
+          marginLeft="0.75rem"
+          whiteSpace="nowrap"
         >
+          {[
+            plural(props.line.drivers.length, "driver"),
+            plural(props.line.axes, "axis", "axes"),
+            plural(carrierCount(), "carrier"),
+            `Speed ${props.line.speed}%`,
+            `Accel ${props.line.acceleration}%`,
+          ].join(" · ")}
+        </Text>
+
+        <Show when={errorCount() > 0}>
           <Tooltip
             content={
               <>
-                <For
-                  each={showErrorStatus(
-                    props.system!.axisErrors!,
-                    props.system!.driverErrors!,
-                  )}
-                >
+                <For each={errorStatus()}>
                   {(error) => (
                     <Stack direction="row" width="100%" minWidth={"16em"}>
                       <Text overflow="hidden" width="30%">
@@ -185,15 +203,24 @@ export function Line(props: LineProps) {
             }
             positioning={{ placement: "bottom-start" }}
           >
-            <Stack
-              backgroundColor="red.9"
+            <span
               style={{
-                width: "0.5rem",
-                height: "0.5rem",
+                display: "inline-flex",
+                "align-items": "center",
+                gap: "0.25rem",
+                "margin-left": "0.75rem",
+                padding: "0.05rem 0.5rem",
                 "border-radius": "1rem",
-                "margin-top": "0.3rem",
+                background: "var(--colors-red-9)",
+                color: "white",
+                "font-size": "0.75rem",
+                "font-weight": "bold",
+                "white-space": "nowrap",
               }}
-            />
+            >
+              <IconAlertCircle size={14} />
+              {`${errorCount()} ${errorCount() === 1 ? "error" : "errors"}`}
+            </span>
           </Tooltip>
         </Show>
         <LineControlButton
@@ -205,6 +232,7 @@ export function Line(props: LineProps) {
           onLineCommand={(saveProps) => props.onLineCommands?.(saveProps)}
           variant={"plain"}
           size="xs"
+          marginLeft="0.5rem"
         />
       </Accordion.ItemTrigger>
       <Accordion.ItemContent

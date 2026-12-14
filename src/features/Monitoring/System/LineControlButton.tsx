@@ -1,5 +1,5 @@
 import { IconButton, IconButtonProps } from "~/components/ui/icon-button.tsx";
-import { IconDots } from "@tabler/icons-solidjs";
+import { IconAdjustmentsHorizontal } from "@tabler/icons-solidjs";
 import * as Popover from "~/components/ui/popover.tsx";
 import { createSignal } from "solid-js";
 import { Text } from "~/components/ui/text.tsx";
@@ -55,8 +55,12 @@ export function LineControlButton(props: LineControlProps & IconButtonProps) {
         disabled={props.disableMmcCliButton}
         onClick={(e) => e.stopPropagation()}
       >
-        <IconButton {...IconButtonProps}>
-          <IconDots />
+        <IconButton
+          {...IconButtonProps}
+          aria-label="Line settings"
+          title="Line settings (speed, acceleration, calibrate)"
+        >
+          <IconAdjustmentsHorizontal />
         </IconButton>
       </Popover.Trigger>
       <Popover.Positioner>

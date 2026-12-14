@@ -56,7 +56,11 @@ export function Driver(props: DriverProps) {
       id={driverId}
       style={{
         "border-width": "1px",
-        "border-radius": "0.2rem",
+        "border-radius": "0.4rem",
+        "border-color":
+          findField(props.driverError).length > 0
+            ? "var(--colors-red-9)"
+            : undefined,
         padding: "0.5rem",
       }}
     >

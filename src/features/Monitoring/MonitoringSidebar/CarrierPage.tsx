@@ -1,7 +1,8 @@
 import { Accessor, For, JSX, Setter, createSignal } from "solid-js";
-import { Response_Line_Carrier_State } from "~/proto/mmc/info_pb";
-import * as Accordion from "~/components/ui/accordion";
-import { IconChevronDown } from "@tabler/icons-solidjs";
+import {
+  Response_Line_Carrier_State,
+  Response_Line_Carrier_State_State,
+} from "~/proto/mmc/info_pb";
 import { Text } from "~/components/ui/text";
 import { Input } from "~/components/ui/input";
 import * as ToggleGroup from "~/components/ui/toggle-group";
@@ -52,16 +53,30 @@ export function CarrierPage(props: CarrierPageProps) {
   const [lastCommandKey, setLastCommandKey] = createSignal<string>("");
 
   const targetKindList = [
-    { label: TargetKind.Axis, value: TargetKind.Axis },
-    {
-      label: TargetKind.Distance,
-      value: TargetKind.Distance,
-    },
-    {
-      label: TargetKind.Location,
-      value: TargetKind.Location,
-    },
+    { label: "Axis", value: TargetKind.Axis },
+    { label: "Distance", value: TargetKind.Distance },
+    { label: "Location", value: TargetKind.Location },
   ];
+
+  const targetPlaceholder = (kind: TargetKind): string => {
+    switch (kind) {
+      case TargetKind.Axis:
+        return "Axis ID";
+      case TargetKind.Distance:
+        return "± mm";
+      case TargetKind.Location:
+        return "Position mm";
+    }
+  };
+
+  // "CARRIER_STATE_MOVE_COMPLETED" -> "Move completed"
+  const stateLabel = (state: number): string => {
+    const name = Response_Line_Carrier_State_State[state];
+    if (!name) return `${state}`;
+    const words = name.split("_").slice(2).join(" ").toLowerCase();
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+
   const targetKindCollection: ListCollection = createListCollection({
     items: targetKindList,
   });
@@ -90,235 +105,267 @@ export function CarrierPage(props: CarrierPageProps) {
 
   return (
     <div style={{ width: "100%", height: "100%" }}>
-      <Accordion.Root width="100%" height={"100%"} multiple borderWidth={"0"}>
+      <div style={{ width: "100%" }}>
         <For each={carrierStates()}>
           {(carrier) => {
             return (
               <Show when={carrier.carrierStates.length >= 1}>
-                <Accordion.Item
-                  value={carrier.lineName}
-                  borderBottomWidth={"1px"}
+                <section
+                  style={{
+                    "border-bottom-width": "1px",
+                    padding: "0.5rem 0.5rem 0 0.5rem",
+                  }}
                 >
-                  <Accordion.ItemTrigger justifyContent="left">
-                    <Accordion.ItemIndicator>
-                      <IconChevronDown />
-                    </Accordion.ItemIndicator>
-                    {carrier.lineName}
-                  </Accordion.ItemTrigger>
+                  <div
+                    style={{
+                      display: "flex",
+                      "align-items": "baseline",
+                      gap: "0.75rem",
+                      "margin-bottom": "0.5rem",
+                    }}
+                  >
+                    <Text fontWeight="bold">{carrier.lineName}</Text>
+                    <Text textStyle="xs" color="fg.muted">
+                      {`${carrier.carrierStates.length} ${carrier.carrierStates.length === 1 ? "carrier" : "carriers"}`}
+                    </Text>
+                  </div>
 
-                  <Accordion.ItemContent>
-                    <For each={carrier.carrierStates}>
-                      {(carrierState) => {
-                        const mapKey = `${carrier.lineName}${carrierState.id}`;
+                  <For each={carrier.carrierStates}>
+                    {(carrierState) => {
+                      const mapKey = `${carrier.lineName}${carrierState.id}`;
 
-                        if (!controlModeMap.has(mapKey)) {
-                          controlModeMap.set(
-                            mapKey,
-                            createSignal<ControlMode>(ControlMode.Position),
-                          );
-                        }
-                        const [controlMode, setControlMode] =
-                          controlModeMap.get(mapKey)!;
+                      if (!controlModeMap.has(mapKey)) {
+                        controlModeMap.set(
+                          mapKey,
+                          createSignal<ControlMode>(ControlMode.Position),
+                        );
+                      }
+                      const [controlMode, setControlMode] =
+                        controlModeMap.get(mapKey)!;
 
-                        if (!targetKindMap.has(mapKey)) {
-                          targetKindMap.set(
-                            mapKey,
-                            createSignal<TargetKind>(TargetKind.Axis),
-                          );
-                        }
-                        const [targetKind, setTargetKind] =
-                          targetKindMap.get(mapKey)!;
+                      if (!targetKindMap.has(mapKey)) {
+                        targetKindMap.set(
+                          mapKey,
+                          createSignal<TargetKind>(TargetKind.Axis),
+                        );
+                      }
+                      const [targetKind, setTargetKind] =
+                        targetKindMap.get(mapKey)!;
 
-                        if (!targetValueMap.has(mapKey)) {
-                          targetValueMap.set(mapKey, createSignal<string>(""));
-                        }
-                        const [targetValue, setTargetValue] =
-                          targetValueMap.get(mapKey)!;
+                      if (!targetValueMap.has(mapKey)) {
+                        targetValueMap.set(mapKey, createSignal<string>(""));
+                      }
+                      const [targetValue, setTargetValue] =
+                        targetValueMap.get(mapKey)!;
 
-                        return (
-                          <div
+                      return (
+                        <div
+                          style={{
+                            display: "grid",
+                            "grid-auto-columns": `16rem 10rem 5rem`,
+                            "column-gap": "0.5rem",
+                            "row-gap": "0.5rem",
+                            "grid-auto-rows": `1rem 1rem 2.5rem`,
+                            "margin-bottom": "1rem",
+                          }}
+                        >
+                          <Text
+                            fontSize="md"
+                            fontWeight="bold"
                             style={{
-                              display: "grid",
-                              "grid-auto-columns": `14rem 8rem 3rem 3rem`,
-                              "column-gap": "0.5rem",
-                              "row-gap": "0.5rem",
-                              "grid-auto-rows": `1rem 1rem 2.5rem`,
-                              "margin-bottom": "1rem",
+                              "grid-row": 1,
+                              "grid-column": "1 / -1",
+                              "white-space": "nowrap",
                             }}
                           >
-                            <Text
-                              fontSize="md"
-                              fontWeight="bold"
-                              style={{ "grid-row": 1, "grid-column": 1 }}
-                            >
-                              {`Carrier ${carrierState.id}`}
-                            </Text>
-                            <Text style={{ "grid-row": 2, "grid-column": 1 }}>
-                              {"Target"}
-                            </Text>
-                            <div
+                            {`Carrier ${carrierState.id}`}
+                            <span
                               style={{
-                                display: "flex",
-                                "grid-row": 3,
-                                "grid-column": 1,
-                                width: "100%",
+                                "font-weight": "normal",
+                                "font-size": "0.8rem",
+                                opacity: 0.7,
+                                "margin-left": "0.75rem",
                               }}
                             >
-                              <Input
-                                value={targetValue()}
-                                onInput={(e) => setTargetValue(e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key.toLowerCase() === "enter") {
-                                    moveCarrierHandler(
-                                      mapKey,
-                                      carrier.lineName,
-                                      carrierState.id,
-                                      targetKind(),
-                                      targetValue(),
-                                      controlMode(),
-                                    );
-                                  }
-                                }}
-                                style={{
-                                  width: "50%",
-                                  "border-top-right-radius": "0rem",
-                                  "border-bottom-right-radius": "0rem",
-                                }}
-                              />
-                              <Select.Root
-                                positioning={{ sameWidth: true }}
-                                width="sm"
-                                collection={targetKindCollection}
-                                defaultValue={[targetKind()]}
-                                onValueChange={(details) => {
-                                  const currentItemLabel =
-                                    details.items[0].label;
-                                  const newTargetKind =
-                                    currentItemLabel === "axis"
-                                      ? TargetKind.Axis
-                                      : currentItemLabel === "distance"
-                                        ? TargetKind.Distance
-                                        : TargetKind.Location;
+                              {[
+                                `Axis ${carrierState.axisMain}${carrierState.axisAuxiliary ? ` + ${carrierState.axisAuxiliary}` : ""}`,
+                                `${carrierState.position.toFixed(3)} mm`,
+                                stateLabel(carrierState.state),
+                              ].join(" · ")}
+                            </span>
+                          </Text>
+                          <Text
+                            textStyle="sm"
+                            style={{ "grid-row": 2, "grid-column": 1 }}
+                          >
+                            {"Move to"}
+                          </Text>
+                          <div
+                            style={{
+                              display: "flex",
+                              "grid-row": 3,
+                              "grid-column": 1,
+                              width: "100%",
+                            }}
+                          >
+                            <Input
+                              placeholder={targetPlaceholder(targetKind())}
+                              value={targetValue()}
+                              onInput={(e) => setTargetValue(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (
+                                  e.key.toLowerCase() === "enter" &&
+                                  targetValue().trim() !== ""
+                                ) {
+                                  moveCarrierHandler(
+                                    mapKey,
+                                    carrier.lineName,
+                                    carrierState.id,
+                                    targetKind(),
+                                    targetValue(),
+                                    controlMode(),
+                                  );
+                                }
+                              }}
+                              style={{
+                                flex: "1",
+                                "min-width": "0",
+                                "border-top-right-radius": "0rem",
+                                "border-bottom-right-radius": "0rem",
+                              }}
+                            />
+                            <Select.Root
+                              positioning={{ sameWidth: true }}
+                              width="7rem"
+                              flexShrink="0"
+                              collection={targetKindCollection}
+                              defaultValue={[targetKind()]}
+                              onValueChange={(details) => {
+                                const newTargetKind = details.items[0]
+                                  ?.value as TargetKind | undefined;
+                                if (newTargetKind) {
                                   setTargetKind(newTargetKind);
-                                }}
-                              >
-                                <Select.Control>
-                                  <Select.Trigger
-                                    width="6rem"
-                                    borderLeftWidth={"0px"}
-                                    borderTopLeftRadius={"0rem"}
-                                    borderBottomLeftRadius={"0rem"}
-                                  >
-                                    <Select.ValueText
-                                      placeholder={`Select target`}
-                                    />
-                                  </Select.Trigger>
-                                </Select.Control>
-                                <Select.Positioner>
-                                  <Select.Content>
-                                    <For each={targetKindCollection.items}>
-                                      {(item) => (
-                                        <Select.Item item={item}>
-                                          <Select.ItemText>
-                                            {item.label}
-                                          </Select.ItemText>
-                                          <Select.ItemIndicator></Select.ItemIndicator>
-                                        </Select.Item>
-                                      )}
-                                    </For>
-                                  </Select.Content>
-                                </Select.Positioner>
-                              </Select.Root>
-                            </div>
-
-                            <Text style={{ "grid-row": 2, "grid-column": 2 }}>
-                              {"Control Mode"}
-                            </Text>
-                            <ToggleGroup.Root
-                              style={{
-                                "grid-row": 3,
-                                "grid-column": 2,
-                                gap: "0",
-                              }}
-                              value={[controlMode()]}
-                              onValueChange={(details) =>
-                                setControlMode(
-                                  ControlMode[
-                                    details.value[0] as keyof typeof ControlMode
-                                  ],
-                                )
-                              }
-                              asChild={(childProps) => (
-                                <ButtonGroup
-                                  variant="outline"
-                                  attached
-                                  {...childProps()}
-                                >
-                                  <ToggleGroup.Item
-                                    value={ControlMode.Position}
-                                    asChild={(itemProps) => (
-                                      <Button {...itemProps()}>
-                                        {"Postion"}
-                                      </Button>
-                                    )}
-                                  />
-                                  <ToggleGroup.Item
-                                    value={ControlMode.Velocity}
-                                    asChild={(itemProps) => (
-                                      <Button {...itemProps()}>
-                                        {"Velocity"}
-                                      </Button>
-                                    )}
-                                  />
-                                </ButtonGroup>
-                              )}
-                            ></ToggleGroup.Root>
-                            <Button
-                              style={{ "grid-row": 3, "grid-column": 4 }}
-                              disabled={
-                                props.sendingCommand
-                                  ? props.sendingCommand.line ===
-                                    carrier.lineName
-                                    ? props.sendingCommand.movingCarrier &&
-                                      lastCommandKey() === mapKey
-                                      ? false
-                                      : true
-                                    : true
-                                  : false
-                              }
-                              loading={
-                                props.sendingCommand &&
-                                props.sendingCommand!.line ===
-                                  carrier.lineName &&
-                                props.sendingCommand!.movingCarrier &&
-                                lastCommandKey() === mapKey
-                                  ? true
-                                  : false
-                              }
-                              onClick={() => {
-                                moveCarrierHandler(
-                                  mapKey,
-                                  carrier.lineName,
-                                  carrierState.id,
-                                  targetKind(),
-                                  targetValue(),
-                                  controlMode(),
-                                );
+                                }
                               }}
                             >
-                              {"Move"}
-                            </Button>
+                              <Select.Control>
+                                <Select.Trigger
+                                  width="7rem"
+                                  borderLeftWidth={"0px"}
+                                  borderTopLeftRadius={"0rem"}
+                                  borderBottomLeftRadius={"0rem"}
+                                >
+                                  <Select.ValueText
+                                    placeholder={`Select target`}
+                                  />
+                                </Select.Trigger>
+                              </Select.Control>
+                              <Select.Positioner>
+                                <Select.Content>
+                                  <For each={targetKindCollection.items}>
+                                    {(item) => (
+                                      <Select.Item item={item}>
+                                        <Select.ItemText>
+                                          {item.label}
+                                        </Select.ItemText>
+                                        <Select.ItemIndicator></Select.ItemIndicator>
+                                      </Select.Item>
+                                    )}
+                                  </For>
+                                </Select.Content>
+                              </Select.Positioner>
+                            </Select.Root>
                           </div>
-                        );
-                      }}
-                    </For>
-                  </Accordion.ItemContent>
-                </Accordion.Item>
+
+                          <Text
+                            textStyle="sm"
+                            style={{ "grid-row": 2, "grid-column": 2 }}
+                          >
+                            {"Control mode"}
+                          </Text>
+                          <ToggleGroup.Root
+                            style={{
+                              "grid-row": 3,
+                              "grid-column": 2,
+                              gap: "0",
+                            }}
+                            value={[controlMode()]}
+                            onValueChange={(details) =>
+                              setControlMode(
+                                ControlMode[
+                                  details.value[0] as keyof typeof ControlMode
+                                ],
+                              )
+                            }
+                            asChild={(childProps) => (
+                              <ButtonGroup
+                                variant="outline"
+                                attached
+                                {...childProps()}
+                              >
+                                <ToggleGroup.Item
+                                  value={ControlMode.Position}
+                                  asChild={(itemProps) => (
+                                    <Button {...itemProps()}>
+                                      {"Position"}
+                                    </Button>
+                                  )}
+                                />
+                                <ToggleGroup.Item
+                                  value={ControlMode.Velocity}
+                                  asChild={(itemProps) => (
+                                    <Button {...itemProps()}>
+                                      {"Velocity"}
+                                    </Button>
+                                  )}
+                                />
+                              </ButtonGroup>
+                            )}
+                          ></ToggleGroup.Root>
+                          <Button
+                            style={{ "grid-row": 3, "grid-column": 3 }}
+                            disabled={
+                              targetValue().trim() === "" ||
+                              (props.sendingCommand
+                                ? props.sendingCommand.line === carrier.lineName
+                                  ? props.sendingCommand.movingCarrier &&
+                                    lastCommandKey() === mapKey
+                                    ? false
+                                    : true
+                                  : true
+                                : false)
+                            }
+                            loading={
+                              props.sendingCommand &&
+                              props.sendingCommand!.line === carrier.lineName &&
+                              props.sendingCommand!.movingCarrier &&
+                              lastCommandKey() === mapKey
+                                ? true
+                                : false
+                            }
+                            onClick={() => {
+                              moveCarrierHandler(
+                                mapKey,
+                                carrier.lineName,
+                                carrierState.id,
+                                targetKind(),
+                                targetValue(),
+                                controlMode(),
+                              );
+                            }}
+                          >
+                            {"Move"}
+                          </Button>
+                        </div>
+                      );
+                    }}
+                  </For>
+                </section>
               </Show>
             );
           }}
         </For>
-      </Accordion.Root>
+      </div>
     </div>
   );
 }

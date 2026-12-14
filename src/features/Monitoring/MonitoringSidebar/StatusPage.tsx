@@ -4,6 +4,7 @@ import {
 } from "~/proto/mmc/info_pb";
 import { ErrorTable } from "./ErrorTable";
 import { Text } from "~/components/ui/text";
+import { Show } from "solid-js";
 
 export type StatusPageProps = {
   systemErrors: {
@@ -20,10 +21,19 @@ export const StatusPage = (props: StatusPageProps) => {
       <Text fontWeight="bold" textStyle="lg" marginBottom="0.5em">
         Status
       </Text>
-      <ErrorTable
-        systemErrors={props.systemErrors}
-        clearErrorAuto={props.clearErrorAuto}
-      />
+      <Show
+        when={props.systemErrors.length > 0}
+        fallback={
+          <Text color="fg.subtle" textStyle="sm">
+            Connect to a server to see driver and axis errors.
+          </Text>
+        }
+      >
+        <ErrorTable
+          systemErrors={props.systemErrors}
+          clearErrorAuto={props.clearErrorAuto}
+        />
+      </Show>
     </>
   );
 };

@@ -60,7 +60,7 @@ export const ErrorTable = (props: ErrorTableProps) => {
         when={showTable()}
         fallback={
           <Text color="fg.subtle" textStyle="sm">
-            No errors.
+            No errors. All drivers and axes are OK.
           </Text>
         }
       >
@@ -127,13 +127,13 @@ const ErrorTableRows = (props: ErrorTableRowProps) => {
           const keys = Object.entries(error)
             .filter((entry) => typeof entry[1] === "boolean" && entry[1])
             .map((entry) => entry[0]);
-          const locationKind = error.$typeName.split(`.`)[4].toLowerCase();
+          const locationKind = error.$typeName.split(`.`)[4];
           const locationId = i() + 1;
 
           return (
             <Table.Row style={{ padding: "0" }}>
               <Table.Cell style={{ height: "min-content", margin: "0" }}>
-                <Text>{`${props.location} ${locationKind} ${locationId}`}</Text>
+                <Text>{`${props.location} · ${locationKind} ${locationId}`}</Text>
               </Table.Cell>
               <Table.Cell>
                 <For each={keys}>
