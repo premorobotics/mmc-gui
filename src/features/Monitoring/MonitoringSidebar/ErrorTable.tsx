@@ -16,7 +16,6 @@ type ErrorTableProps = JSX.HTMLAttributes<HTMLDivElement> & {
     axisErrors: Response_Line_Axis_Error[];
     driverErrors: Response_Line_Driver_Error[];
   }[];
-  clearErrorAuto: boolean;
 };
 
 export const ErrorTable = (props: ErrorTableProps) => {
@@ -29,10 +28,6 @@ export const ErrorTable = (props: ErrorTableProps) => {
       const findAxisErrors = findError(system.axisErrors);
       if (findAxisErrors) {
         return true;
-      } else {
-        if (!props.clearErrorAuto) {
-          return findError(system.driverErrors);
-        }
       }
       return false;
     });
@@ -74,12 +69,10 @@ export const ErrorTable = (props: ErrorTableProps) => {
             <For each={systemError()}>
               {(systemError) => (
                 <>
-                  <Show when={!props.clearErrorAuto}>
-                    <ErrorTableRows
-                      location={systemError.lineName}
-                      errors={systemError.driverErrors}
-                    />
-                  </Show>
+                  <ErrorTableRows
+                    location={systemError.lineName}
+                    errors={systemError.driverErrors}
+                  />
                   <ErrorTableRows
                     location={systemError.lineName}
                     errors={systemError.axisErrors}
