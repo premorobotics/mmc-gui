@@ -1,22 +1,5 @@
-import {
-  createSignal,
-  onMount,
-  onCleanup,
-  createEffect,
-  on,
-  For,
-} from "solid-js";
+import { createSignal, onMount, onCleanup, createEffect, on } from "solid-js";
 import * as Splitter from "../components/ui/splitter.tsx";
-import { IconButton } from "~/components/ui/icon-button.tsx";
-import {
-  IconChevronDown,
-  IconChevronUp,
-  IconPlugConnectedX,
-  IconScript,
-} from "@tabler/icons-solidjs";
-import * as Popover from "~/components/ui/popover.tsx";
-import { Legend } from "~/features/Monitoring/System/Legend.tsx";
-import { Button } from "~/components/ui/button.tsx";
 import { Text } from "~/components/ui/text.tsx";
 import { css } from "styled-system/css/css";
 import { Show } from "solid-js/web";
@@ -28,7 +11,6 @@ import {
 } from "~/stores/monitoring.ts";
 import { createStore } from "solid-js/store";
 import { IpAddress } from "~/features/Monitoring/MonitoringSidebar/IpHistory.tsx";
-import * as Tabs from "~/components/ui/tabs.tsx";
 import {
   ConnectState,
   ConnectPage,
@@ -42,11 +24,8 @@ import {
   Response_Line_Axis_Error,
   Response_Line_Driver_Error,
 } from "~/proto/mmc/info_pb.ts";
-import { StatusPage } from "../features/Monitoring/MonitoringSidebar/StatusPage.tsx";
 import { reconcile } from "solid-js/store";
-import CarrierPage, {
-  CarrierState,
-} from "../features/Monitoring/MonitoringSidebar/CarrierPage.tsx";
+import { CarrierState } from "../features/Monitoring/MonitoringSidebar/CarrierPage.tsx";
 import { load } from "@tauri-apps/plugin-store";
 import { toaster } from "~/components/ui/toast.tsx";
 import { Control } from "~/proto/mmc/control_pb.ts";
@@ -55,12 +34,20 @@ import { MmcCommandWebsocket } from "~/features/Monitoring/Websocket/MmcCommandW
 import { Response_TrackConfig_Line } from "~/proto/mmc/core_pb.ts";
 import { WebSocketError } from "~/features/Monitoring/Websocket/WebsocketManager.ts";
 import { ScenarioPage } from "../features/Monitoring/MonitoringSidebar/ScenarioPage.tsx";
+import { MonitoringToolBar } from "~/features/Monitoring/MonitoringToolBar.tsx";
+import { MonitoringBottomTab } from "~/features/Monitoring/MonitoringBottomTab.tsx";
 
 export type LineConfig = Omit<
   Response_TrackConfig_Line,
   "$typeName" | "$unknown"
 > & { speed: number; acceleration: number };
 export type Line = Omit<Response_Line, "$typeName" | "$unknown">;
+
+export type ServerInfo = {
+  name: string;
+  ip: string;
+  port: string;
+};
 
 function Monitoring() {
   const [lines, setLines] = createStore<LineConfig[]>([]);
@@ -176,11 +163,9 @@ function Monitoring() {
   const [showScenario, setShowScenario] = createSignal<boolean>(false);
   const [workspaceSize, setWorkspaceSize] = createSignal<number>(60);
   // Server currently connected, shown in the toolbar.
-  const [connectedServer, setConnectedServer] = createSignal<{
-    name: string;
-    ip: string;
-    port: string;
-  } | null>(null);
+  const [connectedServer, setConnectedServer] = createSignal<ServerInfo | null>(
+    null,
+  );
 
   createEffect(() => {
     if (connectState() === ConnectState.Disconnected) {
@@ -191,11 +176,10 @@ function Monitoring() {
   const connectServer = async (ip: string, port: string) => {
     setConnectState(ConnectState.Connecting);
     try {
+      await monitoringServerHandler.connect(ip, port);
+      await commandServerHandler.connect(ip, port);
       // Connect all clients to the server
-      await Promise.all([
-        monitoringServerHandler.connect(ip, port),
-        commandServerHandler.connect(ip, port),
-      ]);
+
       const serverResponse: LineConfig[] = (
         await monitoringServerHandler.getLineConfig()
       ).map((line) => {
@@ -339,290 +323,6 @@ function Monitoring() {
       setActiveTab("Errors");
     }
   });
-
-  const connectScreen = () => (
-    <div
-      class={css({
-        width: "100%",
-        height: "100%",
-        overflowY: "auto",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
-        padding: "2rem",
-        background: "gray.1",
-      })}
-    >
-      <div style={{ width: "100%", "max-width": "72rem" }}>
-        <div
-          class={css({
-            display: "flex",
-            alignItems: "center",
-            gap: "0.75rem",
-            marginBottom: "1rem",
-            color: "fg.muted",
-          })}
-        >
-          <IconPlugConnectedX size={32} stroke="1.5" />
-          <div>
-            <Text textStyle="xl" fontWeight="bold" color="fg.default">
-              {connectState() === ConnectState.Connecting
-                ? "Connecting to server..."
-                : "Connect to an MMC server"}
-            </Text>
-            <Text textStyle="sm" color="fg.muted">
-              Lines, drivers, axes and carriers appear here once connected.
-            </Text>
-          </div>
-        </div>
-        <div
-          class={css({
-            height: "20rem",
-            borderWidth: "1px",
-            borderRadius: "0.75rem",
-            padding: "1rem",
-            background: "gray.2",
-          })}
-        >
-          <ConnectPage
-            toaster={toaster}
-            inputs={monitoringInputs}
-            ipHistory={ipHistory()}
-            changeIpHistory={setIpHistory}
-            connectState={connectState()}
-            onConnectServer={connectServer}
-            onCancelConnect={cancelConnect}
-            onDisconnectServer={disconnectServer}
-          />
-        </div>
-      </div>
-    </div>
-  );
-
-  const toolbar = () => (
-    <div
-      class={css({
-        display: "flex",
-        alignItems: "center",
-        gap: "0.75rem",
-        minHeight: "2.5rem",
-        paddingX: "1rem",
-        paddingY: "0.25rem",
-        borderBottomWidth: "1px",
-        background: "gray.2",
-      })}
-    >
-      <div style={{ flex: "1", "min-width": "0" }}>
-        <Legend />
-      </div>
-      <Button
-        size="xs"
-        variant={showScenario() ? "solid" : "outline"}
-        onClick={() => setShowScenario(!showScenario())}
-        title={showScenario() ? "Hide scenario panel" : "Show scenario panel"}
-      >
-        <IconScript />
-        Scenario
-      </Button>
-      <Popover.Root positioning={{ placement: "bottom-end" }}>
-        <Popover.Trigger
-          class={css({
-            display: "flex",
-            alignItems: "center",
-            gap: "0.4rem",
-            fontSize: "sm",
-            color: "fg.default",
-            paddingX: "0.6rem",
-            height: "1.75rem",
-            borderRadius: "0.4rem",
-            borderWidth: "1px",
-            cursor: "pointer",
-            whiteSpace: "nowrap",
-            _hover: { background: "gray.a3" },
-          })}
-          title="Connection"
-        >
-          <span
-            style={{
-              width: "0.6rem",
-              height: "0.6rem",
-              "border-radius": "1rem",
-              background: "var(--colors-green-9)",
-            }}
-          />
-          {connectedServer()?.name || connectedServer()?.ip || "Connected"}
-          <IconChevronDown size={14} />
-        </Popover.Trigger>
-        <Popover.Positioner>
-          <Popover.Content width="16rem" padding="0.75rem">
-            <Text textStyle="xs" color="fg.muted">
-              Connected to
-            </Text>
-            <Text fontWeight="bold">
-              {connectedServer()?.name || "Unnamed server"}
-            </Text>
-            <Text textStyle="sm" color="fg.muted" fontFamily="monospace">
-              {`${connectedServer()?.ip ?? ""}:${connectedServer()?.port ?? ""}`}
-            </Text>
-            <Text textStyle="sm" color="fg.muted" marginTop="0.25rem">
-              {`${lines.length} ${lines.length === 1 ? "line" : "lines"}`}
-            </Text>
-            <Button
-              size="sm"
-              variant="outline"
-              width="100%"
-              marginTop="0.75rem"
-              onClick={disconnectServer}
-            >
-              Disconnect
-            </Button>
-          </Popover.Content>
-        </Popover.Positioner>
-      </Popover.Root>
-    </div>
-  );
-
-  const bottomTabs = () => (
-    <Tabs.Root
-      value={activeTab()}
-      onValueChange={(details) => {
-        setActiveTab(details.value);
-        setShowBottomBar(true);
-      }}
-      style={{ width: "100%", height: "100%" }}
-      variant="line"
-      gap="0"
-    >
-      <Tabs.List
-        width="100%"
-        height="2.5rem"
-        gap="0"
-        background={"gray.2"}
-        borderColor={"bg.disabled"}
-      >
-        <For each={tabTriggerMeta}>
-          {(tabTrigger) => (
-            <Tabs.Trigger
-              padding="0.5em"
-              value={tabTrigger.label}
-              borderRadius={"0"}
-              borderTopWidth={"0"}
-              disabled={tabTrigger.disabled?.()}
-              gap="0.4rem"
-            >
-              {tabTrigger.label}
-              <Show when={(tabTrigger.count?.() ?? 0) > 0}>
-                <span
-                  class={css({
-                    minWidth: "1.2rem",
-                    height: "1.2rem",
-                    paddingX: "0.3rem",
-                    borderRadius: "full",
-                    fontSize: "xs",
-                    fontWeight: "bold",
-                    lineHeight: "1.2rem",
-                    textAlign: "center",
-                  })}
-                  style={{
-                    background:
-                      tabTrigger.countColor === "red"
-                        ? "var(--colors-red-9)"
-                        : "var(--colors-gray-a4)",
-                    color:
-                      tabTrigger.countColor === "red"
-                        ? "white"
-                        : "var(--colors-fg-default)",
-                  }}
-                >
-                  {tabTrigger.count?.()}
-                </span>
-              </Show>
-            </Tabs.Trigger>
-          )}
-        </For>
-        {/* Resize trigger */}
-        <IconButton
-          size="sm"
-          variant="plain"
-          onClick={() => setShowBottomBar(!showBottomBar())}
-          position="absolute"
-          top="0.1rem"
-          right="0"
-          aria-label={showBottomBar() ? "Hide panel" : "Show panel"}
-          title={showBottomBar() ? "Hide panel" : "Show panel"}
-        >
-          <Show when={!showBottomBar()} fallback={<IconChevronDown />}>
-            <IconChevronUp />
-          </Show>
-        </IconButton>
-      </Tabs.List>
-      <Tabs.Content
-        value="Errors"
-        overflowY="auto"
-        style={{
-          width: "100%",
-          height: "100%",
-          padding: "0.5rem 1rem 0rem 1rem ",
-        }}
-      >
-        <StatusPage systemErrors={systemErrors()} clearErrorAuto={false} />
-      </Tabs.Content>
-      <Tabs.Content
-        value="Carriers"
-        overflowY="auto"
-        style={{
-          width: "100%",
-          height: "100%",
-          padding: "0em 0.5rem 0rem 0.5rem ",
-        }}
-      >
-        <CarrierPage
-          carrierStates={carrierStates()}
-          sendingCommand={sendingCmd()}
-          onCarrierMove={async (
-            line,
-            carrier,
-            targetKind,
-            targetValue,
-            controlMode,
-          ) => {
-            setSendingCmd({
-              line: line,
-              axisId: NaN,
-              movingCarrier: true,
-            });
-            const lineIndex = lines.findIndex(
-              (lineCtx) => lineCtx.name === line,
-            );
-            const lineId = lineIndex + 1;
-            const speed = lines[lineIndex].speed;
-            const acceleration = lines[lineIndex].acceleration;
-            try {
-              await commandServerHandler.moveCarrier(
-                lineId,
-                targetKind,
-                Number(targetValue),
-                carrier,
-                controlMode?.toLowerCase() === "position"
-                  ? Control.POSITION
-                  : Control.VELOCITY,
-                speed,
-                acceleration,
-              );
-            } catch (e) {
-              toaster.create({
-                title: `Control Error`,
-                description: e as string,
-                type: "error",
-              });
-            }
-            setSendingCmd(null);
-          }}
-        />
-      </Tabs.Content>
-    </Tabs.Root>
-  );
 
   const workspace = () => (
     <Splitter.Root
@@ -821,14 +521,76 @@ function Monitoring() {
         width="100%"
         height="100%"
       >
-        {bottomTabs()}
+        <MonitoringBottomTab
+          activeTab={activeTab()}
+          onTabChange={setActiveTab}
+          tabTriggerMeta={tabTriggerMeta}
+          showBottomBar={showBottomBar()}
+          setShowBottomBar={setShowBottomBar}
+          systemErrors={systemErrors()}
+          carrierStates={carrierStates()}
+          sendingCommand={sendingCmd()}
+          onCarrierMove={async (
+            line,
+            carrier,
+            targetKind,
+            targetValue,
+            controlMode,
+          ) => {
+            setSendingCmd({
+              line: line,
+              axisId: NaN,
+              movingCarrier: true,
+            });
+            const lineIndex = lines.findIndex(
+              (lineCtx) => lineCtx.name === line,
+            );
+            const lineId = lineIndex + 1;
+            const speed = lines[lineIndex].speed;
+            const acceleration = lines[lineIndex].acceleration;
+            try {
+              await commandServerHandler.moveCarrier(
+                lineId,
+                targetKind,
+                Number(targetValue),
+                carrier,
+                controlMode?.toLowerCase() === "position"
+                  ? Control.POSITION
+                  : Control.VELOCITY,
+                speed,
+                acceleration,
+              );
+            } catch (e) {
+              toaster.create({
+                title: `Control Error`,
+                description: e as string,
+                type: "error",
+              });
+            }
+            setSendingCmd(null);
+          }}
+        />
       </Splitter.Panel>
     </Splitter.Root>
   );
 
   return (
     <Show when={showConnectPage()}>
-      <Show when={lines.length > 0} fallback={connectScreen()}>
+      <Show
+        when={lines.length > 0}
+        fallback={
+          <ConnectPage
+            toaster={toaster}
+            inputs={monitoringInputs}
+            ipHistory={ipHistory()}
+            changeIpHistory={setIpHistory}
+            connectState={connectState()}
+            onConnectServer={connectServer}
+            onCancelConnect={cancelConnect}
+            onDisconnectServer={disconnectServer}
+          />
+        }
+      >
         <div
           style={{
             width: "100%",
@@ -837,7 +599,13 @@ function Monitoring() {
             "flex-direction": "column",
           }}
         >
-          {toolbar()}
+          <MonitoringToolBar
+            showScenario={showScenario()}
+            onShowSceanrio={setShowScenario}
+            connectedServer={connectedServer() ?? undefined}
+            lines={lines}
+            onDisconnectServer={disconnectServer}
+          />
           <div style={{ flex: "1", "min-height": "0" }}>
             <Splitter.Root
               orientation="horizontal"
