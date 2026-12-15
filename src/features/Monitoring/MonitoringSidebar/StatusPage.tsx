@@ -12,7 +12,6 @@ export type StatusPageProps = {
     axisErrors: Response_Line_Axis_Error[];
     driverErrors: Response_Line_Driver_Error[];
   }[];
-  clearErrorAuto: boolean;
 };
 
 export const StatusPage = (props: StatusPageProps) => {
@@ -29,10 +28,7 @@ export const StatusPage = (props: StatusPageProps) => {
           </Text>
         }
       >
-        <ErrorTable
-          systemErrors={props.systemErrors}
-          clearErrorAuto={props.clearErrorAuto}
-        />
+        <ErrorTable systemErrors={props.systemErrors} />
       </Show>
     </>
   );
