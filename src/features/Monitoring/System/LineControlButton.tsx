@@ -10,6 +10,7 @@ export type LineCommandParameters = {
   speed?: number;
   acceleration?: number;
   calibrate?: boolean;
+  clearError?: boolean;
 };
 
 export type LineControlProps = {
@@ -24,6 +25,7 @@ export type LineControlProps = {
 enum LineCommand {
   SaveVelocity,
   Calibrate,
+  ClearError,
   None,
 }
 
@@ -262,6 +264,42 @@ export function LineControlButton(props: LineControlProps & IconButtonProps) {
               "align-items": "center",
             }}
           >
+            <Button
+              size="xs"
+              fontWeight={"medium"}
+              style={{ "grid-row": 1, "grid-column": 2 }}
+              height="1.5rem"
+              onClick={() => {
+                const commandProps: LineCommandParameters = {
+                  clearError: true,
+                };
+                setLastCommand(LineCommand.ClearError);
+                props.onLineCommand?.(commandProps);
+              }}
+              loading={
+                sendingCommand() &&
+                sendingCommand()!.line === props.lineName &&
+                isNaN(sendingCommand()!.axisId) &&
+                !sendingCommand()!.movingCarrier &&
+                lastCommand() === LineCommand.ClearError
+                  ? true
+                  : false
+              }
+              disabled={
+                sendingCommand()
+                  ? sendingCommand()!.line === props.lineName
+                    ? isNaN(sendingCommand()!.axisId) &&
+                      !sendingCommand()!.movingCarrier
+                      ? lastCommand() === LineCommand.ClearError
+                        ? false
+                        : true
+                      : true
+                    : true
+                  : false
+              }
+            >
+              {"Clear Error"}
+            </Button>
             <Button
               size="xs"
               fontWeight={"medium"}

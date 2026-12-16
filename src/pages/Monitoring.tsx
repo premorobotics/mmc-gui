@@ -528,6 +528,9 @@ function Monitoring() {
                       if (params.calibrate) {
                         await commandServerHandler.calibrate(lineId);
                       }
+                      if (params.clearError) {
+                        await commandServerHandler.clearError(lineId);
+                      }
                       setSendingCmd(null);
                     } catch (e) {
                       toaster.create({
