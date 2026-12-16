@@ -1,7 +1,7 @@
 import { createMemo, createSignal, JSX, onCleanup, onMount } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
-import { LineConfig } from "~/pages/Monitoring";
+import { Line, LineConfig } from "~/pages/Monitoring";
 import {
   Pose,
   Response_Layout_Carrier,
@@ -11,6 +11,7 @@ import {
 export type TopViewProps = {
   layout: Response_Layout_Line[];
   lines: LineConfig[];
+  systems: Line[];
 };
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
@@ -33,6 +34,15 @@ const direction = (pose: Pose) => {
   const radian = (pose.rotation * Math.PI) / 180;
   return { x: Math.cos(radian), y: Math.sin(radian) };
 };
+
+/** Names of the active errors, e.g. "inverterOverheat" -> "Inverter overheat" */
+const errorNames = (error: object | undefined): string[] =>
+  Object.entries(error ?? {})
+    .filter(([, value]) => value === true)
+    .map(([key]) => {
+      const words = key.replace(/([A-Z])/g, " $1").toLowerCase();
+      return words.charAt(0).toUpperCase() + words.slice(1);
+    });
 
 const poseTransform = (pose: Pose) =>
   `translate(${pose.x} ${pose.y}) rotate(${pose.rotation})`;
@@ -61,6 +71,20 @@ export function TopView(props: TopViewProps) {
     lineConfig(lineId)?.name || `Line ${lineId}`;
   const carrierLength = (lineId: number) =>
     lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
+  const trackWidth = (lineId: number) =>
+    carrierLength(lineId) * TRACK_WIDTH_RATIO;
+  const lineState = (lineId: number) =>
+    props.systems.find((system) => system.id === lineId);
+
+  /** Drivers with their first axis index, in order from the line's start. */
+  const lineDrivers = (lineId: number) => {
+    let firstAxis = 0;
+    return (lineConfig(lineId)?.drivers ?? []).map((driver) => {
+      const start = firstAxis;
+      firstAxis += driver.axes;
+      return { id: driver.id, axes: driver.axes, start };
+    });
+  };
 
   // A line carried by a shuttle is on top of the line the shuttle travels on.
   const drawOrder = createMemo(() => [
@@ -156,21 +180,16 @@ export function TopView(props: TopViewProps) {
   const px = (pixels: number) => pixels / (view()?.scale ?? 1);
 
   const Track = (trackProps: { line: Response_Layout_Line; pose: Pose }) => {
-    const width = () => carrierLength(trackProps.line.id) * TRACK_WIDTH_RATIO;
+    const width = () => trackWidth(trackProps.line.id);
     const isUndetected = () => trackProps.line.shuttle?.detected === false;
 
     const config = () => lineConfig(trackProps.line.id);
     const axisLength = () => config()?.axisLength ?? 0;
 
-    // Drivers are in order from the start of the line, as in the control mode.
-    const drivers = createMemo(() => {
-      let firstAxis = 0;
-      return (config()?.drivers ?? []).map((driver) => {
-        const start = firstAxis;
-        firstAxis += driver.axes;
-        return { id: driver.id, axes: driver.axes, start };
-      });
-    });
+    const drivers = createMemo(() => lineDrivers(trackProps.line.id));
+    const isWaitingPull = (axisId: number) =>
+      lineState(trackProps.line.id)?.axisState.find(({ id }) => id === axisId)
+        ?.waitingPull === true;
 
     // Hide the text when the drawing is too small to read it.
     const showText = () =>
@@ -190,7 +209,8 @@ export function TopView(props: TopViewProps) {
         dominant-baseline="central"
         font-size={`${px(TRACK_FONT_SIZE)}`}
         font-weight={textProps.bold ? "bold" : "normal"}
-        fill="var(--colors-fg-muted)"
+        fill={`var(--colors-fg-${textProps.bold ? "default" : "muted"})`}
+        pointer-events="none"
       >
         {textProps.children}
       </text>
@@ -224,6 +244,17 @@ export function TopView(props: TopViewProps) {
         <For each={Array.from({ length: config()?.axes ?? 0 })}>
           {(_, axisIndex) => (
             <g>
+              <Show when={isWaitingPull(axisIndex() + 1)}>
+                <rect
+                  x={axisIndex() * axisLength()}
+                  y={0}
+                  width={axisLength()}
+                  height={width() / 2}
+                  fill="var(--colors-accent-custom-orange)"
+                >
+                  <title>{`Axis ${axisIndex() + 1}: Waiting pull`}</title>
+                </rect>
+              </Show>
               <Show when={axisIndex() > 0}>
                 <line
                   x1={axisIndex() * axisLength()}
@@ -239,6 +270,7 @@ export function TopView(props: TopViewProps) {
                 <TrackText
                   x={(axisIndex() + 0.5) * axisLength()}
                   y={width() / 4}
+                  bold={isWaitingPull(axisIndex() + 1)}
                 >
                   {axisIndex() + 1}
                 </TrackText>
@@ -258,6 +290,63 @@ export function TopView(props: TopViewProps) {
           stroke-dasharray={isUndetected() ? "6 4" : undefined}
           vector-effect="non-scaling-stroke"
         />
+      </g>
+    );
+  };
+
+  /** Marks drivers on the upper half of the track and axes on the lower half. */
+  const TrackErrors = (errorProps: {
+    line: Response_Layout_Line;
+    pose: Pose;
+  }) => {
+    const lineId = () => errorProps.line.id;
+    const errors = createMemo(() => {
+      const axisLength = lineConfig(lineId())?.axisLength ?? 0;
+      const height = trackWidth(lineId()) / 2;
+      const state = lineState(lineId());
+
+      const driverErrors = lineDrivers(lineId()).map((driver) => ({
+        label: `Driver ${driver.id}`,
+        names: errorNames(
+          state?.driverErrors.find(({ id }) => id === driver.id),
+        ),
+        x: driver.start * axisLength,
+        y: -height,
+        width: driver.axes * axisLength,
+        height,
+      }));
+      const axisErrors = (state?.axisErrors ?? []).map((error) => ({
+        label: `Axis ${error.id}`,
+        names: errorNames(error),
+        x: (error.id - 1) * axisLength,
+        y: 0,
+        width: axisLength,
+        height,
+      }));
+      return [...driverErrors, ...axisErrors].filter(
+        ({ names }) => names.length > 0,
+      );
+    });
+
+    return (
+      <g transform={poseTransform(errorProps.pose)}>
+        <For each={errors()}>
+          {(error) => (
+            <rect
+              x={error.x}
+              y={error.y}
+              width={error.width}
+              height={error.height}
+              fill="var(--colors-red-9)"
+              fill-opacity="0.35"
+              stroke="var(--colors-red-9)"
+              stroke-width="2"
+              vector-effect="non-scaling-stroke"
+            >
+              <title>{`${error.label}: ${error.names.join(", ")}`}</title>
+            </rect>
+          )}
+        </For>
       </g>
     );
   };
@@ -407,12 +496,13 @@ export function TopView(props: TopViewProps) {
               </g>
             )}
           </For>
-          {/* Last, so that no line or carrier covers the labels. */}
+          {/* Last, so that no line or carrier covers the errors and labels. */}
           <For each={drawOrder()}>
             {(line) => (
               <Show when={line.pose}>
                 {(pose) => (
                   <g transform={shuttleTransform(line)}>
+                    <TrackErrors line={line} pose={pose()} />
                     <LineLabel line={line} pose={pose()} />
                   </g>
                 )}

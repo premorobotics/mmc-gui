@@ -84,7 +84,11 @@ export function MonitoringWorkspace(props: MonitoringWorkspaceProps) {
               />
             }
           >
-            <TopView lines={props.lines} layout={props.layout} />
+            <TopView
+              lines={props.lines}
+              layout={props.layout}
+              systems={props.systems}
+            />
           </Show>
         </Show>
       </Splitter.Panel>
