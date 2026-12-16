@@ -197,6 +197,8 @@ function Monitoring() {
       });
       const serverName = await addIpHistory(ip, port);
       setConnectedServer({ name: serverName, ip, port });
+      // Do not draw the layout of the previous server
+      setLayout([]);
       setLines(serverResponse);
       setConnectState(ConnectState.Connected);
     } catch (error) {
@@ -324,7 +326,7 @@ function Monitoring() {
     }
   });
 
-  const [topViewMode, setTopViewMode] = createSignal<boolean>(true);
+  const [topViewMode, setTopViewMode] = createSignal<boolean>(false);
   const [layout, setLayout] = createStore<Response_Layout_Line[]>([]);
 
   return (
@@ -386,201 +388,201 @@ function Monitoring() {
                 borderRadius="0"
                 padding="0"
               >
-                <Show when={!topViewMode()} fallback={<></>}>
-                  <MonitoringWorkspace
-                    lines={lines}
-                    systems={systems}
-                    sendingCommand={sendingCmd()}
-                    onPull={async (
-                      lineIndex,
-                      commandDirection,
-                      axisId,
-                      carrierId,
-                    ) => {
-                      try {
-                        const lineName = lines[lineIndex].name;
-                        setSendingCmd({ line: lineName, axisId: axisId });
-                        const lineId = lineIndex + 1;
-                        const speed = lines[lineIndex].speed;
-                        const acceleration = lines[lineIndex].acceleration;
-                        await commandServerHandler.pull(
-                          lineId,
-                          axisId,
-                          Number(carrierId),
-                          commandDirection,
-                          speed,
-                          acceleration,
-                        );
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    onStopPull={async (lineIndex, axisId) => {
-                      try {
-                        const lineName = lines[lineIndex].name;
-                        setSendingCmd({ line: lineName, axisId: axisId });
-                        const lineId = lineIndex + 1;
-                        await commandServerHandler.stopPull(lineId, axisId);
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    onPush={async (lineIndex, commandDirection, axisId) => {
-                      try {
-                        const lineName = lines[lineIndex].name;
-                        setSendingCmd({ line: lineName, axisId: axisId });
-
-                        const lineId = lineIndex + 1;
-                        const speed = lines[lineIndex].speed;
-                        const acceleration = lines[lineIndex].acceleration;
-                        await commandServerHandler.push(
-                          lineId,
-                          axisId,
-                          commandDirection,
-                          speed,
-                          acceleration,
-                        );
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    onInitialize={async (
-                      lineIndex,
-                      axisId,
-                      direction,
-                      carrierId,
-                      axisLink,
-                    ) => {
-                      try {
-                        const lineName = lines[lineIndex].name;
-                        setSendingCmd({ line: lineName, axisId: axisId });
-
-                        const lineId = lineIndex + 1;
-                        await commandServerHandler.initialize(
-                          lineId,
-                          axisId,
-                          Number(carrierId),
-                          direction,
-                          axisLink,
-                        );
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    onDeinitialize={async (lineIndex, axisId) => {
-                      try {
-                        const lineName = lines[lineIndex].name;
-                        setSendingCmd({ line: lineName, axisId: axisId });
-                        const lineId = lineIndex + 1;
-                        await commandServerHandler.deinitialize(lineId, axisId);
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    onLineCommands={async (params) => {
-                      const lineName = lines[params.lineIndex].name;
-                      setSendingCmd({ line: lineName, axisId: NaN });
-                      const lineId = params.lineIndex + 1;
-                      try {
-                        if (params.speed) {
-                          setLines(params.lineIndex, "speed", params.speed);
-                        }
-                        if (params.acceleration) {
-                          setLines(
-                            params.lineIndex,
-                            "acceleration",
-                            params.acceleration,
-                          );
-                        }
-                        if (params.calibrate) {
-                          await commandServerHandler.calibrate(lineId);
-                        }
-                        setSendingCmd(null);
-                      } catch (e) {
-                        toaster.create({
-                          title: "Error",
-                          description: e as string,
-                          type: "error",
-                        });
-                        setSendingCmd(null);
-                      }
-                    }}
-                    activeTab={activeTab()}
-                    onTabChange={setActiveTab}
-                    tabTriggerMeta={tabTriggerMeta}
-                    systemErrors={systemErrors()}
-                    carrierStates={carrierStates()}
-                    onCarrierMove={async (
-                      line,
-                      carrier,
-                      targetKind,
-                      targetValue,
-                      controlMode,
-                    ) => {
-                      setSendingCmd({
-                        line: line,
-                        axisId: NaN,
-                        movingCarrier: true,
-                      });
-                      const lineIndex = lines.findIndex(
-                        (lineCtx) => lineCtx.name === line,
-                      );
+                <MonitoringWorkspace
+                  lines={lines}
+                  topViewMode={topViewMode()}
+                  layout={layout}
+                  systems={systems}
+                  sendingCommand={sendingCmd()}
+                  onPull={async (
+                    lineIndex,
+                    commandDirection,
+                    axisId,
+                    carrierId,
+                  ) => {
+                    try {
+                      const lineName = lines[lineIndex].name;
+                      setSendingCmd({ line: lineName, axisId: axisId });
                       const lineId = lineIndex + 1;
                       const speed = lines[lineIndex].speed;
                       const acceleration = lines[lineIndex].acceleration;
-                      try {
-                        await commandServerHandler.moveCarrier(
-                          lineId,
-                          targetKind,
-                          Number(targetValue),
-                          carrier,
-                          controlMode?.toLowerCase() === "position"
-                            ? Control.POSITION
-                            : Control.VELOCITY,
-                          speed,
-                          acceleration,
+                      await commandServerHandler.pull(
+                        lineId,
+                        axisId,
+                        Number(carrierId),
+                        commandDirection,
+                        speed,
+                        acceleration,
+                      );
+                      setSendingCmd(null);
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  onStopPull={async (lineIndex, axisId) => {
+                    try {
+                      const lineName = lines[lineIndex].name;
+                      setSendingCmd({ line: lineName, axisId: axisId });
+                      const lineId = lineIndex + 1;
+                      await commandServerHandler.stopPull(lineId, axisId);
+                      setSendingCmd(null);
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  onPush={async (lineIndex, commandDirection, axisId) => {
+                    try {
+                      const lineName = lines[lineIndex].name;
+                      setSendingCmd({ line: lineName, axisId: axisId });
+
+                      const lineId = lineIndex + 1;
+                      const speed = lines[lineIndex].speed;
+                      const acceleration = lines[lineIndex].acceleration;
+                      await commandServerHandler.push(
+                        lineId,
+                        axisId,
+                        commandDirection,
+                        speed,
+                        acceleration,
+                      );
+                      setSendingCmd(null);
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  onInitialize={async (
+                    lineIndex,
+                    axisId,
+                    direction,
+                    carrierId,
+                    axisLink,
+                  ) => {
+                    try {
+                      const lineName = lines[lineIndex].name;
+                      setSendingCmd({ line: lineName, axisId: axisId });
+
+                      const lineId = lineIndex + 1;
+                      await commandServerHandler.initialize(
+                        lineId,
+                        axisId,
+                        Number(carrierId),
+                        direction,
+                        axisLink,
+                      );
+                      setSendingCmd(null);
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  onDeinitialize={async (lineIndex, axisId) => {
+                    try {
+                      const lineName = lines[lineIndex].name;
+                      setSendingCmd({ line: lineName, axisId: axisId });
+                      const lineId = lineIndex + 1;
+                      await commandServerHandler.deinitialize(lineId, axisId);
+                      setSendingCmd(null);
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  onLineCommands={async (params) => {
+                    const lineName = lines[params.lineIndex].name;
+                    setSendingCmd({ line: lineName, axisId: NaN });
+                    const lineId = params.lineIndex + 1;
+                    try {
+                      if (params.speed) {
+                        setLines(params.lineIndex, "speed", params.speed);
+                      }
+                      if (params.acceleration) {
+                        setLines(
+                          params.lineIndex,
+                          "acceleration",
+                          params.acceleration,
                         );
-                      } catch (e) {
-                        toaster.create({
-                          title: `Control Error`,
-                          description: e as string,
-                          type: "error",
-                        });
+                      }
+                      if (params.calibrate) {
+                        await commandServerHandler.calibrate(lineId);
                       }
                       setSendingCmd(null);
-                    }}
-                  />
-                </Show>
+                    } catch (e) {
+                      toaster.create({
+                        title: "Error",
+                        description: e as string,
+                        type: "error",
+                      });
+                      setSendingCmd(null);
+                    }
+                  }}
+                  activeTab={activeTab()}
+                  onTabChange={setActiveTab}
+                  tabTriggerMeta={tabTriggerMeta}
+                  systemErrors={systemErrors()}
+                  carrierStates={carrierStates()}
+                  onCarrierMove={async (
+                    line,
+                    carrier,
+                    targetKind,
+                    targetValue,
+                    controlMode,
+                  ) => {
+                    setSendingCmd({
+                      line: line,
+                      axisId: NaN,
+                      movingCarrier: true,
+                    });
+                    const lineIndex = lines.findIndex(
+                      (lineCtx) => lineCtx.name === line,
+                    );
+                    const lineId = lineIndex + 1;
+                    const speed = lines[lineIndex].speed;
+                    const acceleration = lines[lineIndex].acceleration;
+                    try {
+                      await commandServerHandler.moveCarrier(
+                        lineId,
+                        targetKind,
+                        Number(targetValue),
+                        carrier,
+                        controlMode?.toLowerCase() === "position"
+                          ? Control.POSITION
+                          : Control.VELOCITY,
+                        speed,
+                        acceleration,
+                      );
+                    } catch (e) {
+                      toaster.create({
+                        title: `Control Error`,
+                        description: e as string,
+                        type: "error",
+                      });
+                    }
+                    setSendingCmd(null);
+                  }}
+                />
               </Splitter.Panel>
               <Show when={showScenario()}>
                 <Splitter.ResizeTrigger
