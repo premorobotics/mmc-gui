@@ -170,6 +170,7 @@ export function Axis(props: AxisProps) {
           onPull={(axisDirection, carrierId) =>
             props.onPull?.(axisDirection, carrierId)
           }
+          onStopPull={props.onStopPull}
           onPush={(axisDirection) => {
             props.onPush?.(axisDirection);
           }}
