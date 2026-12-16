@@ -9,6 +9,8 @@ import { LineConfig, ServerInfo } from "~/pages/Monitoring";
 type MonitoringToolBarProps = {
   showScenario: boolean;
   onShowSceanrio?: (showScenario: boolean) => void;
+  topViewMode: boolean;
+  onTopViewModeChange?: (topViewMode: boolean) => void;
   connectedServer?: ServerInfo;
   lines: LineConfig[];
   onDisconnectServer?: () => void;
@@ -31,6 +33,16 @@ export function MonitoringToolBar(props: MonitoringToolBarProps) {
       <div style={{ flex: "1", "min-width": "0" }}>
         <Legend />
       </div>
+      <Button
+        size="xs"
+        variant={props.topViewMode ? "solid" : "outline"}
+        onClick={() => {
+          props.onTopViewModeChange?.(!props.topViewMode);
+        }}
+        title={props.topViewMode ? "Show control mode" : "Show Top view mode"}
+      >
+        Topview Mode
+      </Button>
       <Button
         size="xs"
         variant={props.showScenario ? "solid" : "outline"}
