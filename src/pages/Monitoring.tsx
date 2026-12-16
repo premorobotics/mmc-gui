@@ -110,12 +110,11 @@ function Monitoring() {
   );
 
   const getSystemInfo = async (lineIds: number[]): Promise<void> => {
+    const systemInfo = await monitoringServerHandler.getSystemInfo(lineIds);
+    setSystems(reconcile(systemInfo));
     if (topViewMode()) {
       const layout = await monitoringServerHandler.getLayout(lineIds);
       setLayout(reconcile(layout));
-    } else {
-      const systemInfo = await monitoringServerHandler.getSystemInfo(lineIds);
-      setSystems(reconcile(systemInfo));
     }
     return Promise.resolve();
   };
