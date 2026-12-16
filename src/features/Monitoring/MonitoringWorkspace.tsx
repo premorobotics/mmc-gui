@@ -8,6 +8,7 @@ import {
   MonitoringBottomTab,
   MonitoringBottomTabProps,
 } from "./MonitoringBottomTab.tsx";
+import { TopView, TopViewProps } from "./TopView/TopView.tsx";
 
 export type MonitoringWorkspaceProps = Pick<
   SystemProps,
@@ -29,7 +30,10 @@ export type MonitoringWorkspaceProps = Pick<
     | "systemErrors"
     | "carrierStates"
     | "onCarrierMove"
-  >;
+  > &
+  Pick<TopViewProps, "layout"> & {
+    topViewMode: boolean;
+  };
 
 export function MonitoringWorkspace(props: MonitoringWorkspaceProps) {
   // Signals only for UI
@@ -64,17 +68,24 @@ export function MonitoringWorkspace(props: MonitoringWorkspaceProps) {
             </Text>
           }
         >
-          <System
-            lines={props.lines}
-            systems={props.systems}
-            sendingCommand={props.sendingCommand}
-            onPull={props.onPull}
-            onStopPull={props.onStopPull}
-            onPush={props.onPush}
-            onInitialize={props.onInitialize}
-            onDeinitialize={props.onDeinitialize}
-            onLineCommands={props.onLineCommands}
-          />
+          <Show
+            when={props.topViewMode}
+            fallback={
+              <System
+                lines={props.lines}
+                systems={props.systems}
+                sendingCommand={props.sendingCommand}
+                onPull={props.onPull}
+                onStopPull={props.onStopPull}
+                onPush={props.onPush}
+                onInitialize={props.onInitialize}
+                onDeinitialize={props.onDeinitialize}
+                onLineCommands={props.onLineCommands}
+              />
+            }
+          >
+            <TopView lines={props.lines} layout={props.layout} />
+          </Show>
         </Show>
       </Splitter.Panel>
 

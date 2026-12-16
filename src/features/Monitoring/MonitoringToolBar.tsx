@@ -41,7 +41,9 @@ export function MonitoringToolBar(props: MonitoringToolBarProps) {
         }}
         title={props.topViewMode ? "Show control mode" : "Show Top view mode"}
       >
-        Topview Mode
+        {props.topViewMode
+          ? "Change to Control Mode"
+          : "Change to Topview Mode"}
       </Button>
       <Button
         size="xs"
