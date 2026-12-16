@@ -164,6 +164,7 @@ export function System(props: SystemProps) {
                           speed: param.speed,
                           acceleration: param.acceleration,
                           calibrate: param.calibrate,
+                          clearError: param.clearError,
                         };
                         props.onLineCommands?.(newParam);
                       }}
