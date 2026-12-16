@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, JSX, onCleanup, onMount } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
 import { LineConfig } from "~/pages/Monitoring";
@@ -17,7 +17,7 @@ type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
 // The server provides no dimension perpendicular to the carrier movement. These
 // ratios to the carrier length only affect how the drawing looks.
-const TRACK_WIDTH_RATIO = 0.4;
+const TRACK_WIDTH_RATIO = 0.6;
 const CARRIER_WIDTH_RATIO = 0.7;
 /** Carrier length in mm for a line missing from the track config. */
 const DEFAULT_CARRIER_LENGTH = 100;
@@ -25,6 +25,7 @@ const DEFAULT_CARRIER_LENGTH = 100;
 // Sizes in screen pixels, kept constant regardless of the drawing scale.
 const VIEW_PADDING = 48;
 const FONT_SIZE = 12;
+const TRACK_FONT_SIZE = 10;
 const LABEL_GAP = 10;
 
 /** Direction the line extends to, from its start. */
@@ -158,20 +159,106 @@ export function TopView(props: TopViewProps) {
     const width = () => carrierLength(trackProps.line.id) * TRACK_WIDTH_RATIO;
     const isUndetected = () => trackProps.line.shuttle?.detected === false;
 
+    const config = () => lineConfig(trackProps.line.id);
+    const axisLength = () => config()?.axisLength ?? 0;
+
+    // Drivers are in order from the start of the line, as in the control mode.
+    const drivers = createMemo(() => {
+      let firstAxis = 0;
+      return (config()?.drivers ?? []).map((driver) => {
+        const start = firstAxis;
+        firstAxis += driver.axes;
+        return { id: driver.id, axes: driver.axes, start };
+      });
+    });
+
+    // Hide the text when the drawing is too small to read it.
+    const showText = () =>
+      axisLength() >= px(TRACK_FONT_SIZE * 1.6) &&
+      width() >= px(TRACK_FONT_SIZE * 2.4);
+
+    const TrackText = (textProps: {
+      x: number;
+      y: number;
+      bold?: boolean;
+      children: JSX.Element;
+    }) => (
+      <text
+        // Cancels the rotation of the line to keep the text upright
+        transform={`translate(${textProps.x} ${textProps.y}) rotate(${-trackProps.pose.rotation})`}
+        text-anchor="middle"
+        dominant-baseline="central"
+        font-size={`${px(TRACK_FONT_SIZE)}`}
+        font-weight={textProps.bold ? "bold" : "normal"}
+        fill="var(--colors-fg-muted)"
+      >
+        {textProps.children}
+      </text>
+    );
+
     return (
-      <rect
-        style={{ position: "relative", "z-index": "0" }}
-        transform={poseTransform(trackProps.pose)}
-        x={0}
-        y={-width() / 2}
-        width={trackProps.line.length}
-        height={width()}
-        fill="var(--colors-gray-3)"
-        stroke="var(--colors-gray-8)"
-        stroke-width="1"
-        stroke-dasharray={isUndetected() ? "6 4" : undefined}
-        vector-effect="non-scaling-stroke"
-      />
+      <g transform={poseTransform(trackProps.pose)}>
+        <For each={drivers()}>
+          {(driver, driverIndex) => (
+            <g>
+              <rect
+                x={driver.start * axisLength()}
+                y={-width() / 2}
+                width={driver.axes * axisLength()}
+                height={width()}
+                fill={`var(--colors-gray-${driverIndex() % 2 === 0 ? 3 : 5})`}
+              />
+              <Show when={showText()}>
+                <TrackText
+                  x={(driver.start + driver.axes / 2) * axisLength()}
+                  y={-width() / 4}
+                  bold
+                >
+                  {`D${driver.id}`}
+                </TrackText>
+              </Show>
+            </g>
+          )}
+        </For>
+
+        <For each={Array.from({ length: config()?.axes ?? 0 })}>
+          {(_, axisIndex) => (
+            <g>
+              <Show when={axisIndex() > 0}>
+                <line
+                  x1={axisIndex() * axisLength()}
+                  x2={axisIndex() * axisLength()}
+                  y1={0}
+                  y2={width() / 2}
+                  stroke="var(--colors-gray-8)"
+                  stroke-width="1"
+                  vector-effect="non-scaling-stroke"
+                />
+              </Show>
+              <Show when={showText()}>
+                <TrackText
+                  x={(axisIndex() + 0.5) * axisLength()}
+                  y={width() / 4}
+                >
+                  {axisIndex() + 1}
+                </TrackText>
+              </Show>
+            </g>
+          )}
+        </For>
+
+        <rect
+          x={0}
+          y={-width() / 2}
+          width={trackProps.line.length}
+          height={width()}
+          fill={drivers().length > 0 ? "none" : "var(--colors-gray-3)"}
+          stroke="var(--colors-gray-8)"
+          stroke-width="1"
+          stroke-dasharray={isUndetected() ? "6 4" : undefined}
+          vector-effect="non-scaling-stroke"
+        />
+      </g>
     );
   };
 
