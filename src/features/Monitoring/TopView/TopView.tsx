@@ -2,20 +2,15 @@ import { createMemo, createSignal, JSX, onCleanup, onMount } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
 import { Line, LineConfig } from "~/pages/Monitoring";
-import {
-  Pose,
-  Response_Layout_Carrier,
-  Response_Layout_Line,
-} from "~/proto/mmc/layout_pb.ts";
+import { Pose, Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
 import {
   VIEW_PADDING,
-  CARRIER_WIDTH_RATIO,
-  FONT_SIZE,
   TRACK_FONT_SIZE,
   DEFAULT_CARRIER_LENGTH,
 } from "./Constants";
 import { direction, poseTransform, trackWidth, showText, px } from "./Geometry";
 import { LineLabel } from "./LineLabel";
+import { Carrier } from "./Carrier";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
@@ -40,6 +35,7 @@ const errorNames = (error: object | undefined): string[] =>
  * poses in millimeters are used as SVG coordinates without conversion.
  */
 export function TopView(props: TopViewProps) {
+  console.log(props.layout);
   let container!: HTMLDivElement;
   const [size, setSize] = createSignal({ width: 0, height: 0 });
 
@@ -329,46 +325,6 @@ export function TopView(props: TopViewProps) {
     );
   };
 
-  const Carrier = (carrierProps: {
-    carrier: Response_Layout_Carrier;
-    pose: Pose;
-    lineId: number;
-  }) => {
-    const length = () => carrierLength(carrierProps.lineId);
-    const width = () => length() * CARRIER_WIDTH_RATIO;
-
-    return (
-      <g style={{ position: "relative", "z-index": "10" }}>
-        <title>
-          {`Carrier ${carrierProps.carrier.id} (${lineName(carrierProps.lineId)})`}
-        </title>
-        <rect
-          transform={poseTransform(carrierProps.pose)}
-          x={-length() / 2}
-          y={-width() / 2}
-          width={length()}
-          height={width()}
-          rx={px(2, view()?.scale)}
-          fill="var(--colors-accent-6)"
-          stroke="var(--colors-accent-9)"
-          stroke-width="1.5"
-          vector-effect="non-scaling-stroke"
-        />
-        <text
-          x={carrierProps.pose.x}
-          y={carrierProps.pose.y}
-          text-anchor="middle"
-          dominant-baseline="central"
-          font-size={`${px(FONT_SIZE, view()?.scale)}`}
-          font-weight="bold"
-          fill="var(--colors-fg-default)"
-        >
-          {carrierProps.carrier.id}
-        </text>
-      </g>
-    );
-  };
-
   return (
     <div
       ref={container}
@@ -414,7 +370,9 @@ export function TopView(props: TopViewProps) {
                         <Carrier
                           carrier={carrier}
                           pose={pose()}
-                          lineId={line.id}
+                          scale={view()?.scale}
+                          carrierLength={carrierLength(line.id)}
+                          lineName={lineConfig(line.id)!.name}
                         />
                       )}
                     </Show>
