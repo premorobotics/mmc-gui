@@ -7,6 +7,15 @@ import {
   Response_Layout_Carrier,
   Response_Layout_Line,
 } from "~/proto/mmc/layout_pb.ts";
+import {
+  VIEW_PADDING,
+  CARRIER_WIDTH_RATIO,
+  DEFAULT_CARRIER_LENGTH,
+  FONT_SIZE,
+  TRACK_FONT_SIZE,
+  TRACK_WIDTH_RATIO,
+  LABEL_GAP,
+} from "./Constants";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
@@ -15,19 +24,6 @@ export type TopViewProps = {
 };
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
-
-// The server provides no dimension perpendicular to the carrier movement. These
-// ratios to the carrier length only affect how the drawing looks.
-const TRACK_WIDTH_RATIO = 0.6;
-const CARRIER_WIDTH_RATIO = 0.7;
-/** Carrier length in mm for a line missing from the track config. */
-const DEFAULT_CARRIER_LENGTH = 100;
-
-// Sizes in screen pixels, kept constant regardless of the drawing scale.
-const VIEW_PADDING = 48;
-const FONT_SIZE = 12;
-const TRACK_FONT_SIZE = 10;
-const LABEL_GAP = 10;
 
 /** Direction the line extends to, from its start. */
 const direction = (pose: Pose) => {
