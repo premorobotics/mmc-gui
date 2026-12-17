@@ -10,12 +10,12 @@ import {
 import {
   VIEW_PADDING,
   CARRIER_WIDTH_RATIO,
-  DEFAULT_CARRIER_LENGTH,
   FONT_SIZE,
   TRACK_FONT_SIZE,
-  TRACK_WIDTH_RATIO,
-  LABEL_GAP,
+  DEFAULT_CARRIER_LENGTH,
 } from "./Constants";
+import { direction, poseTransform, trackWidth, showText, px } from "./Geometry";
+import { LineLabel } from "./LineLabel";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
@@ -25,12 +25,6 @@ export type TopViewProps = {
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
-/** Direction the line extends to, from its start. */
-const direction = (pose: Pose) => {
-  const radian = (pose.rotation * Math.PI) / 180;
-  return { x: Math.cos(radian), y: Math.sin(radian) };
-};
-
 /** Names of the active errors, e.g. "inverterOverheat" -> "Inverter overheat" */
 const errorNames = (error: object | undefined): string[] =>
   Object.entries(error ?? {})
@@ -39,9 +33,6 @@ const errorNames = (error: object | undefined): string[] =>
       const words = key.replace(/([A-Z])/g, " $1").toLowerCase();
       return words.charAt(0).toUpperCase() + words.slice(1);
     });
-
-const poseTransform = (pose: Pose) =>
-  `translate(${pose.x} ${pose.y}) rotate(${pose.rotation})`;
 
 /**
  * Draws the lines and carriers as seen from above. The pose from the server and
@@ -65,10 +56,6 @@ export function TopView(props: TopViewProps) {
     props.lines.find((line) => line.id === lineId);
   const lineName = (lineId: number) =>
     lineConfig(lineId)?.name || `Line ${lineId}`;
-  const carrierLength = (lineId: number) =>
-    lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
-  const trackWidth = (lineId: number) =>
-    carrierLength(lineId) * TRACK_WIDTH_RATIO;
   const lineState = (lineId: number) =>
     props.systems.find((system) => system.id === lineId);
 
@@ -118,6 +105,9 @@ export function TopView(props: TopViewProps) {
     const { x, y } = shuttleOffset(line);
     return `translate(${x} ${y})`;
   };
+
+  const carrierLength = (lineId: number) =>
+    lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
 
   // Only grows, otherwise the whole drawing would move along with a shuttle.
   const bounds = createMemo<Bounds | null>((prev) => {
@@ -172,11 +162,8 @@ export function TopView(props: TopViewProps) {
     return { scale, viewBox: `${x} ${y} ${viewWidth} ${viewHeight}` };
   });
 
-  /** Convert screen pixels to millimeters. */
-  const px = (pixels: number) => pixels / (view()?.scale ?? 1);
-
   const Track = (trackProps: { line: Response_Layout_Line; pose: Pose }) => {
-    const width = () => trackWidth(trackProps.line.id);
+    const width = () => trackWidth(carrierLength(trackProps.line.id));
     const isUndetected = () => trackProps.line.shuttle?.detected === false;
 
     const config = () => lineConfig(trackProps.line.id);
@@ -186,11 +173,6 @@ export function TopView(props: TopViewProps) {
     const isWaitingPull = (axisId: number) =>
       lineState(trackProps.line.id)?.axisState.find(({ id }) => id === axisId)
         ?.waitingPull === true;
-
-    // Hide the text when the drawing is too small to read it.
-    const showText = () =>
-      axisLength() >= px(TRACK_FONT_SIZE * 1.6) &&
-      width() >= px(TRACK_FONT_SIZE * 2.4);
 
     const TrackText = (textProps: {
       x: number;
@@ -203,7 +185,7 @@ export function TopView(props: TopViewProps) {
         transform={`translate(${textProps.x} ${textProps.y}) rotate(${-trackProps.pose.rotation})`}
         text-anchor="middle"
         dominant-baseline="central"
-        font-size={`${px(TRACK_FONT_SIZE)}`}
+        font-size={`${px(TRACK_FONT_SIZE, view()?.scale)}`}
         font-weight={textProps.bold ? "bold" : "normal"}
         fill={`var(--colors-fg-${textProps.bold ? "default" : "muted"})`}
         pointer-events="none"
@@ -224,7 +206,7 @@ export function TopView(props: TopViewProps) {
                 height={width()}
                 fill={`var(--colors-gray-${driverIndex() % 2 === 0 ? 3 : 5})`}
               />
-              <Show when={showText()}>
+              <Show when={showText(axisLength(), width(), view()?.scale)}>
                 <TrackText
                   x={(driver.start + driver.axes / 2) * axisLength()}
                   y={-width() / 4}
@@ -262,7 +244,7 @@ export function TopView(props: TopViewProps) {
                   vector-effect="non-scaling-stroke"
                 />
               </Show>
-              <Show when={showText()}>
+              <Show when={showText(axisLength(), width(), view()?.scale)}>
                 <TrackText
                   x={(axisIndex() + 0.5) * axisLength()}
                   y={width() / 4}
@@ -298,7 +280,7 @@ export function TopView(props: TopViewProps) {
     const lineId = () => errorProps.line.id;
     const errors = createMemo(() => {
       const axisLength = lineConfig(lineId())?.axisLength ?? 0;
-      const height = trackWidth(lineId()) / 2;
+      const height = trackWidth(carrierLength(lineId())) / 2;
       const state = lineState(lineId());
 
       const driverErrors = lineDrivers(lineId()).map((driver) => ({
@@ -366,7 +348,7 @@ export function TopView(props: TopViewProps) {
           y={-width() / 2}
           width={length()}
           height={width()}
-          rx={px(2)}
+          rx={px(2, view()?.scale)}
           fill="var(--colors-accent-6)"
           stroke="var(--colors-accent-9)"
           stroke-width="1.5"
@@ -377,64 +359,13 @@ export function TopView(props: TopViewProps) {
           y={carrierProps.pose.y}
           text-anchor="middle"
           dominant-baseline="central"
-          font-size={`${px(FONT_SIZE)}`}
+          font-size={`${px(FONT_SIZE, view()?.scale)}`}
           font-weight="bold"
           fill="var(--colors-fg-default)"
         >
           {carrierProps.carrier.id}
         </text>
       </g>
-    );
-  };
-
-  const LineLabel = (labelProps: {
-    line: Response_Layout_Line;
-    pose: Pose;
-  }) => {
-    // Beside the middle of the line, on its upper side.
-    const position = () => {
-      const { x: dirX, y: dirY } = direction(labelProps.pose);
-      const side = dirX < 0 ? -1 : 1;
-      const normal = { x: dirY * side, y: -dirX * side };
-      const distance =
-        (carrierLength(labelProps.line.id) * CARRIER_WIDTH_RATIO) / 2 +
-        px(LABEL_GAP);
-      return {
-        x:
-          labelProps.pose.x +
-          (dirX * labelProps.line.length) / 2 +
-          normal.x * distance,
-        y:
-          labelProps.pose.y +
-          (dirY * labelProps.line.length) / 2 +
-          normal.y * distance,
-        anchor: (normal.x > 0.3
-          ? "start"
-          : normal.x < -0.3
-            ? "end"
-            : "middle") as "start" | "end" | "middle",
-      };
-    };
-
-    return (
-      <text
-        x={position().x}
-        y={position().y}
-        text-anchor={position().anchor}
-        dominant-baseline="central"
-        font-size={`${px(FONT_SIZE)}`}
-        fill="var(--colors-fg-muted)"
-        // Outline to stay readable on top of a line or carrier
-        stroke="var(--colors-gray-1)"
-        stroke-width={px(4)}
-        stroke-linejoin="round"
-        paint-order="stroke"
-      >
-        {lineName(labelProps.line.id)}
-        {labelProps.line.shuttle?.detected === false
-          ? " (shuttle not detected)"
-          : ""}
-      </text>
     );
   };
 
@@ -499,7 +430,13 @@ export function TopView(props: TopViewProps) {
                 {(pose) => (
                   <g transform={shuttleTransform(line)}>
                     <TrackErrors line={line} pose={pose()} />
-                    <LineLabel line={line} pose={pose()} />
+                    <LineLabel
+                      line={line}
+                      pose={pose()}
+                      scale={view()?.scale}
+                      carrierLength={carrierLength(line.id)}
+                      lineName={lineName(line.id)}
+                    />
                   </g>
                 )}
               </Show>
