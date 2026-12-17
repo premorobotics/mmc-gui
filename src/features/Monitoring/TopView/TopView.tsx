@@ -1,17 +1,14 @@
-import { createMemo, createSignal, JSX, onCleanup, onMount } from "solid-js";
+import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
 import { Line, LineConfig } from "~/pages/Monitoring";
-import { Pose, Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
-import {
-  VIEW_PADDING,
-  TRACK_FONT_SIZE,
-  DEFAULT_CARRIER_LENGTH,
-} from "./Constants";
-import { direction, poseTransform, trackWidth, showText, px } from "./Geometry";
+import { Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
+import { VIEW_PADDING, DEFAULT_CARRIER_LENGTH } from "./Constants";
+import { direction, trackWidth } from "./Geometry";
 import { LineLabel } from "./LineLabel";
 import { Carrier } from "./Carrier";
 import { TrackErrors } from "./TrackErrors";
+import { Track } from "./Track";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
@@ -27,7 +24,6 @@ type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
  * poses in millimeters are used as SVG coordinates without conversion.
  */
 export function TopView(props: TopViewProps) {
-  console.log(props.layout);
   let container!: HTMLDivElement;
   const [size, setSize] = createSignal({ width: 0, height: 0 });
 
@@ -150,116 +146,6 @@ export function TopView(props: TopViewProps) {
     return { scale, viewBox: `${x} ${y} ${viewWidth} ${viewHeight}` };
   });
 
-  const Track = (trackProps: { line: Response_Layout_Line; pose: Pose }) => {
-    const width = () => trackWidth(carrierLength(trackProps.line.id));
-    const isUndetected = () => trackProps.line.shuttle?.detected === false;
-
-    const config = () => lineConfig(trackProps.line.id);
-    const axisLength = () => config()?.axisLength ?? 0;
-
-    const drivers = createMemo(() => lineDrivers(trackProps.line.id));
-    const isWaitingPull = (axisId: number) =>
-      lineState(trackProps.line.id)?.axisState.find(({ id }) => id === axisId)
-        ?.waitingPull === true;
-
-    const TrackText = (textProps: {
-      x: number;
-      y: number;
-      bold?: boolean;
-      children: JSX.Element;
-    }) => (
-      <text
-        // Cancels the rotation of the line to keep the text upright
-        transform={`translate(${textProps.x} ${textProps.y}) rotate(${-trackProps.pose.rotation})`}
-        text-anchor="middle"
-        dominant-baseline="central"
-        font-size={`${px(TRACK_FONT_SIZE, view()?.scale)}`}
-        font-weight={textProps.bold ? "bold" : "normal"}
-        fill={`var(--colors-fg-${textProps.bold ? "default" : "muted"})`}
-        pointer-events="none"
-      >
-        {textProps.children}
-      </text>
-    );
-
-    return (
-      <g transform={poseTransform(trackProps.pose)}>
-        <For each={drivers()}>
-          {(driver, driverIndex) => (
-            <g>
-              <rect
-                x={driver.start * axisLength()}
-                y={-width() / 2}
-                width={driver.axes * axisLength()}
-                height={width()}
-                fill={`var(--colors-gray-${driverIndex() % 2 === 0 ? 3 : 5})`}
-              />
-              <Show when={showText(axisLength(), width(), view()?.scale)}>
-                <TrackText
-                  x={(driver.start + driver.axes / 2) * axisLength()}
-                  y={-width() / 4}
-                  bold
-                >
-                  {`D${driver.id}`}
-                </TrackText>
-              </Show>
-            </g>
-          )}
-        </For>
-
-        <For each={Array.from({ length: config()?.axes ?? 0 })}>
-          {(_, axisIndex) => (
-            <g>
-              <Show when={isWaitingPull(axisIndex() + 1)}>
-                <rect
-                  x={axisIndex() * axisLength()}
-                  y={0}
-                  width={axisLength()}
-                  height={width() / 2}
-                  fill="var(--colors-accent-custom-orange)"
-                >
-                  <title>{`Axis ${axisIndex() + 1}: Waiting pull`}</title>
-                </rect>
-              </Show>
-              <Show when={axisIndex() > 0}>
-                <line
-                  x1={axisIndex() * axisLength()}
-                  x2={axisIndex() * axisLength()}
-                  y1={0}
-                  y2={width() / 2}
-                  stroke="var(--colors-gray-8)"
-                  stroke-width="1"
-                  vector-effect="non-scaling-stroke"
-                />
-              </Show>
-              <Show when={showText(axisLength(), width(), view()?.scale)}>
-                <TrackText
-                  x={(axisIndex() + 0.5) * axisLength()}
-                  y={width() / 4}
-                  bold={isWaitingPull(axisIndex() + 1)}
-                >
-                  {axisIndex() + 1}
-                </TrackText>
-              </Show>
-            </g>
-          )}
-        </For>
-
-        <rect
-          x={0}
-          y={-width() / 2}
-          width={trackProps.line.length}
-          height={width()}
-          fill={drivers().length > 0 ? "none" : "var(--colors-gray-3)"}
-          stroke="var(--colors-gray-8)"
-          stroke-width="1"
-          stroke-dasharray={isUndetected() ? "6 4" : undefined}
-          vector-effect="non-scaling-stroke"
-        />
-      </g>
-    );
-  };
-
   return (
     <div
       ref={container}
@@ -296,7 +182,17 @@ export function TopView(props: TopViewProps) {
                 opacity={line.shuttle?.detected === false ? 0.5 : 1}
               >
                 <Show when={line.pose}>
-                  {(pose) => <Track line={line} pose={pose()} />}
+                  {(pose) => (
+                    <Track
+                      line={line}
+                      pose={pose()}
+                      width={trackWidth(carrierLength(line.id))}
+                      config={lineConfig(line.id)}
+                      drivers={lineDrivers(line.id) ?? []}
+                      axisState={lineState(line.id)?.axisState ?? []}
+                      scale={view()?.scale}
+                    />
+                  )}
                 </Show>
                 <For each={line.carriers}>
                   {(carrier) => (
