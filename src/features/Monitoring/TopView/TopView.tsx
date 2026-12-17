@@ -11,6 +11,7 @@ import {
 import { direction, poseTransform, trackWidth, showText, px } from "./Geometry";
 import { LineLabel } from "./LineLabel";
 import { Carrier } from "./Carrier";
+import { TrackErrors } from "./TrackErrors";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
@@ -19,15 +20,6 @@ export type TopViewProps = {
 };
 
 type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
-
-/** Names of the active errors, e.g. "inverterOverheat" -> "Inverter overheat" */
-const errorNames = (error: object | undefined): string[] =>
-  Object.entries(error ?? {})
-    .filter(([, value]) => value === true)
-    .map(([key]) => {
-      const words = key.replace(/([A-Z])/g, " $1").toLowerCase();
-      return words.charAt(0).toUpperCase() + words.slice(1);
-    });
 
 /**
  * Draws the lines and carriers as seen from above. The pose from the server and
@@ -268,63 +260,6 @@ export function TopView(props: TopViewProps) {
     );
   };
 
-  /** Marks drivers on the upper half of the track and axes on the lower half. */
-  const TrackErrors = (errorProps: {
-    line: Response_Layout_Line;
-    pose: Pose;
-  }) => {
-    const lineId = () => errorProps.line.id;
-    const errors = createMemo(() => {
-      const axisLength = lineConfig(lineId())?.axisLength ?? 0;
-      const height = trackWidth(carrierLength(lineId())) / 2;
-      const state = lineState(lineId());
-
-      const driverErrors = lineDrivers(lineId()).map((driver) => ({
-        label: `Driver ${driver.id}`,
-        names: errorNames(
-          state?.driverErrors.find(({ id }) => id === driver.id),
-        ),
-        x: driver.start * axisLength,
-        y: -height,
-        width: driver.axes * axisLength,
-        height,
-      }));
-      const axisErrors = (state?.axisErrors ?? []).map((error) => ({
-        label: `Axis ${error.id}`,
-        names: errorNames(error),
-        x: (error.id - 1) * axisLength,
-        y: 0,
-        width: axisLength,
-        height,
-      }));
-      return [...driverErrors, ...axisErrors].filter(
-        ({ names }) => names.length > 0,
-      );
-    });
-
-    return (
-      <g transform={poseTransform(errorProps.pose)}>
-        <For each={errors()}>
-          {(error) => (
-            <rect
-              x={error.x}
-              y={error.y}
-              width={error.width}
-              height={error.height}
-              fill="var(--colors-red-9)"
-              fill-opacity="0.35"
-              stroke="var(--colors-red-9)"
-              stroke-width="2"
-              vector-effect="non-scaling-stroke"
-            >
-              <title>{`${error.label}: ${error.names.join(", ")}`}</title>
-            </rect>
-          )}
-        </For>
-      </g>
-    );
-  };
-
   return (
     <div
       ref={container}
@@ -387,7 +322,13 @@ export function TopView(props: TopViewProps) {
               <Show when={line.pose}>
                 {(pose) => (
                   <g transform={shuttleTransform(line)}>
-                    <TrackErrors line={line} pose={pose()} />
+                    <TrackErrors
+                      pose={pose()}
+                      axisLength={lineConfig(line.id)?.axisLength}
+                      height={trackWidth(carrierLength(line.id))}
+                      state={lineState(line.id)}
+                      lineDrivers={lineDrivers(line.id)}
+                    />
                     <LineLabel
                       line={line}
                       pose={pose()}
