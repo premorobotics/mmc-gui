@@ -1,22 +1,21 @@
-import { createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { createMemo } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
 import { Line, LineConfig } from "~/pages/Monitoring";
 import { Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
-import { VIEW_PADDING, DEFAULT_CARRIER_LENGTH } from "./Constants";
-import { direction, trackWidth } from "./Geometry";
+import { DEFAULT_CARRIER_LENGTH } from "./Constants";
+import { trackWidth } from "./Geometry";
 import { LineLabel } from "./LineLabel";
 import { Carrier } from "./Carrier";
 import { TrackErrors } from "./TrackErrors";
 import { Track } from "./Track";
+import { createAutoResize } from "./CreateAutoResize";
 
 export type TopViewProps = {
   layout: Response_Layout_Line[];
   lines: LineConfig[];
   systems: Line[];
 };
-
-type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 
 /**
  * Draws the lines and carriers as seen from above. The pose from the server and
@@ -25,16 +24,6 @@ type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
  */
 export function TopView(props: TopViewProps) {
   let container!: HTMLDivElement;
-  const [size, setSize] = createSignal({ width: 0, height: 0 });
-
-  onMount(() => {
-    const observer = new ResizeObserver(([entry]) => {
-      const { width, height } = entry.contentRect;
-      setSize({ width, height });
-    });
-    observer.observe(container);
-    onCleanup(() => observer.disconnect());
-  });
 
   const lineConfig = (lineId: number) =>
     props.lines.find((line) => line.id === lineId);
@@ -59,92 +48,19 @@ export function TopView(props: TopViewProps) {
     ...props.layout.filter((line) => line.shuttle),
   ]);
 
-  /**
-   * Offset that puts the center of an undetected shuttle line on its parent
-   * line, at the point closest to the pose from the server. That pose may be
-   * off the parent line, as it is only configured until the shuttle carrier is
-   * detected. Once detected, the server derives it from the shuttle carrier.
-   */
-  const shuttleOffset = (line: Response_Layout_Line) => {
-    const { shuttle, pose } = line;
-    const parent = props.layout.find(({ id }) => id === shuttle?.staticLine);
-    if (!shuttle || shuttle.detected || !pose || !parent?.pose) {
-      return { x: 0, y: 0 };
-    }
-    const lineDir = direction(pose);
-    const centerX = pose.x + (lineDir.x * line.length) / 2;
-    const centerY = pose.y + (lineDir.y * line.length) / 2;
+  const carrierLength = (lineId: number) =>
+    lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
 
-    const parentDir = direction(parent.pose);
-    const distance =
-      (centerX - parent.pose.x) * parentDir.x +
-      (centerY - parent.pose.y) * parentDir.y;
-    const position = Math.min(Math.max(distance, 0), parent.length);
-    return {
-      x: parent.pose.x + parentDir.x * position - centerX,
-      y: parent.pose.y + parentDir.y * position - centerY,
-    };
-  };
+  const { shuttleOffset, view } = createAutoResize(
+    () => container,
+    props.layout,
+    carrierLength,
+  );
+
   const shuttleTransform = (line: Response_Layout_Line) => {
     const { x, y } = shuttleOffset(line);
     return `translate(${x} ${y})`;
   };
-
-  const carrierLength = (lineId: number) =>
-    lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
-
-  // Only grows, otherwise the whole drawing would move along with a shuttle.
-  const bounds = createMemo<Bounds | null>((prev) => {
-    let next = prev;
-    for (const line of props.layout) {
-      if (!line.pose) continue;
-      const offset = shuttleOffset(line);
-      const x = line.pose.x + offset.x;
-      const y = line.pose.y + offset.y;
-      const { x: dirX, y: dirY } = direction(line.pose);
-      const endX = x + dirX * line.length;
-      const endY = y + dirY * line.length;
-      const margin = carrierLength(line.id) / 2;
-
-      const minX = Math.min(x, endX) - margin;
-      const minY = Math.min(y, endY) - margin;
-      const maxX = Math.max(x, endX) + margin;
-      const maxY = Math.max(y, endY) + margin;
-      if (
-        next &&
-        next.minX <= minX &&
-        next.minY <= minY &&
-        next.maxX >= maxX &&
-        next.maxY >= maxY
-      ) {
-        continue;
-      }
-      next = {
-        minX: Math.min(minX, next?.minX ?? minX),
-        minY: Math.min(minY, next?.minY ?? minY),
-        maxX: Math.max(maxX, next?.maxX ?? maxX),
-        maxY: Math.max(maxY, next?.maxY ?? maxY),
-      };
-    }
-    return next;
-  }, null);
-
-  const view = createMemo(() => {
-    const box = bounds();
-    const { width, height } = size();
-    if (!box || width === 0 || height === 0) return null;
-
-    // Screen pixels per millimeter
-    const scale = Math.min(
-      Math.max(width - VIEW_PADDING * 2, 1) / (box.maxX - box.minX),
-      Math.max(height - VIEW_PADDING * 2, 1) / (box.maxY - box.minY),
-    );
-    const viewWidth = width / scale;
-    const viewHeight = height / scale;
-    const x = (box.minX + box.maxX - viewWidth) / 2;
-    const y = (box.minY + box.maxY - viewHeight) / 2;
-    return { scale, viewBox: `${x} ${y} ${viewWidth} ${viewHeight}` };
-  });
 
   return (
     <div
