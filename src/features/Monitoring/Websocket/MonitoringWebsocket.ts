@@ -7,6 +7,7 @@ import {
 } from "./WebsocketManager";
 import { Request_Kind, Response_TrackConfig_Line } from "~/proto/mmc/core_pb";
 import { Response_Line } from "~/proto/mmc/info_pb";
+import { Response_Layout_Line } from "~/proto/mmc/layout_pb";
 
 export class MonitoringWebsocket {
   private readonly socket = new WebsocketManager();
@@ -46,11 +47,47 @@ export class MonitoringWebsocket {
     const encodePayload = this.protobuf.encode(payload);
     const response = await this.socket.send(encodePayload, 1000);
     const decodeResponse = this.protobuf.decode(response);
+
     if (decodeResponse.body.case === "core") {
       const core = decodeResponse.body.value;
       if (core.body.case === "trackConfig") {
         const trackConfig = core.body.value;
         return trackConfig.lines;
+      } else {
+        throw new WebSocketError.ResponseError(ErrorKind.InvalidResponse);
+      }
+    } else {
+      throw new WebSocketError.ResponseError(ErrorKind.InvalidResponse);
+    }
+  }
+
+  async getLayout(lines: number[]): Promise<Response_Layout_Line[]> {
+    const payload: Request = {
+      body: {
+        case: "layout",
+        value: {
+          layout: {
+            lines: lines,
+            layoutCarrier: true,
+            layoutLine: true,
+            layoutShuttle: true,
+            $typeName: "mmc.layout.Request.Layout",
+          },
+          $typeName: "mmc.layout.Request",
+        },
+      },
+      $typeName: "mmc.Request",
+    };
+
+    const encodePayload = this.protobuf.encode(payload);
+    const response = await this.socket.send(encodePayload, 1000);
+    const decodeResponse = this.protobuf.decode(response);
+
+    if (decodeResponse.body.case === "layout") {
+      const layout = decodeResponse.body.value;
+      if (layout.body.case === "layout") {
+        const layoutLine = layout.body.value;
+        return layoutLine.lines;
       } else {
         throw new WebSocketError.ResponseError(ErrorKind.InvalidResponse);
       }
