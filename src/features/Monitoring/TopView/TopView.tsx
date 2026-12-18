@@ -4,7 +4,7 @@ import { Text } from "~/components/ui/text.tsx";
 import { Line, LineConfig } from "~/pages/Monitoring";
 import { Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
 import { DEFAULT_CARRIER_LENGTH } from "./Constants";
-import { trackWidth } from "./Geometry";
+import { shuttleOffset, trackWidth } from "./Geometry";
 import { LineLabel } from "./LineLabel";
 import { Carrier } from "./Carrier";
 import { TrackErrors } from "./TrackErrors";
@@ -51,14 +51,14 @@ export function TopView(props: TopViewProps) {
   const carrierLength = (lineId: number) =>
     lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
 
-  const { shuttleOffset, view } = createAutoResize(
+  const { view } = createAutoResize(
     () => container,
     props.layout,
     carrierLength,
   );
 
   const shuttleTransform = (line: Response_Layout_Line) => {
-    const { x, y } = shuttleOffset(line);
+    const { x, y } = shuttleOffset(line, props.layout);
     return `translate(${x} ${y})`;
   };
 
