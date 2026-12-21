@@ -13,7 +13,7 @@ import { MmcCommandWebsocket } from "~/features/monitoring/websocket/mmc-command
 import { Response_Line_Carrier_State_State } from "~/proto/mmc/info_pb";
 import { Control } from "~/proto/mmc/control_pb";
 import { CarrierState } from "./carrier-page";
-import { LineConfig } from "../../../pages/monitoring";
+import { LineConfig } from "~/pages/monitoring";
 import { ScenarioScriptBlock } from "./scenario-page/scenario-script-block";
 import { ScriptList } from "./scenario-page/script-list";
 

@@ -1,7 +1,7 @@
 import { JSX, useContext, createContext } from "solid-js";
 import { For, Show } from "solid-js/web";
 import * as Accordion from "~/components/ui/accordion.tsx";
-import { ChevronDownIcon } from "lucide-solid";
+import { IconChevronDown } from "@tabler/icons-solidjs";
 import { IconAlertCircle } from "@tabler/icons-solidjs";
 import { Stack } from "styled-system/jsx/stack";
 import { Text } from "~/components/ui/text.tsx";
@@ -16,7 +16,7 @@ import {
   LineCommandParameters,
 } from "./line-control-button.tsx";
 import { SendingCommand } from "./system.tsx";
-import { Line as LineType, LineConfig } from "../../../pages/monitoring.tsx";
+import { Line as LineType, LineConfig } from "~/pages/monitoring.tsx";
 
 export type LineProps = JSX.HTMLAttributes<HTMLDivElement> & {
   line: LineConfig;
@@ -106,7 +106,7 @@ export function Line(props: LineProps) {
         justifyContent="left"
       >
         <Accordion.ItemIndicator class="cancel">
-          <ChevronDownIcon />
+          <IconChevronDown />
         </Accordion.ItemIndicator>
         <Tooltip
           content={
