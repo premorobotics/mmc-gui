@@ -63,6 +63,24 @@ export default defineConfig([
       ],
     },
   },
+  {
+    // All files and folders in src/ use kebab-case (see CONTRIBUTING.md).
+    files: ["src/**/*.{ts,tsx}"],
+    plugins: { "check-file": checkFile },
+    rules: {
+      "@typescript-eslint/no-restricted-imports": [
+        "error",
+          {
+            paths: [
+              { name: "lucide-solid", message: "Use @tabler/icons-solidjs for icons. Lucide solid is only used in park-ui" },
+            ],
+            patterns: [
+              { regex: "^\\.\\./\\.\\./", message: "Use the ~/ alias instead of ../../" },
+            ],
+          },
+      ]
+    },
+  },
   globalIgnores([
     "dist",
     "src-tauri",

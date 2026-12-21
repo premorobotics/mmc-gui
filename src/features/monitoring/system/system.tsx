@@ -16,7 +16,7 @@ import {
 } from "@thisbeyond/solid-dnd";
 import { Stack } from "styled-system/jsx/stack";
 import { LineCommandParameters } from "./line-control-button.tsx";
-import { Line as LineType, LineConfig } from "../../../pages/monitoring.tsx";
+import { Line as LineType, LineConfig } from "~/pages/monitoring.tsx";
 import { Request_Direction } from "~/proto/mmc/command_pb.ts";
 
 export type SendingCommand = {
