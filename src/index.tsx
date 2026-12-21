@@ -4,9 +4,9 @@ import { lazy } from "solid-js";
 import { render } from "solid-js/web";
 import { Route, Router } from "@solidjs/router";
 
-import App from "./App";
-const LogViewer = lazy(() => import("./pages/LogViewer.tsx"));
-const Monitoring = lazy(() => import("./pages/Monitoring.tsx"));
+import App from "./app";
+const LogViewer = lazy(() => import("./pages/log-viewer.tsx"));
+const Monitoring = lazy(() => import("./pages/monitoring.tsx"));
 
 render(
   () => (

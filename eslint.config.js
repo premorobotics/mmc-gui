@@ -5,6 +5,7 @@ import json from "@eslint/json";
 import css from "@eslint/css";
 import { defineConfig, globalIgnores } from "eslint/config";
 import eslintConfigPrettier from "eslint-config-prettier";
+import checkFile from "eslint-plugin-check-file";
 
 export default defineConfig([
   {
@@ -46,12 +47,28 @@ export default defineConfig([
       "@typescript-eslint/ban-ts-comment": "off",
     },
   },
+  {
+    // All files and folders in src/ use kebab-case (see CONTRIBUTING.md).
+    files: ["src/**/*.{js,ts,tsx}"],
+    plugins: { "check-file": checkFile },
+    rules: {
+      "check-file/filename-naming-convention": [
+        "error",
+        { "src/**/*.{js,ts,tsx}": "KEBAB_CASE" },
+        { ignoreMiddleExtensions: true },
+      ],
+      "check-file/folder-naming-convention": [
+        "error",
+        { "src/**/": "KEBAB_CASE" },
+      ],
+    },
+  },
   globalIgnores([
     "dist",
     "src-tauri",
     "src/components/ui",
     "styled-system",
-    "src/components/proto",
+    "src/proto",
   ]),
   eslintConfigPrettier,
 ]);
