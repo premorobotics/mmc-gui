@@ -288,23 +288,24 @@ The **Save** button on each graph saves the data you are currently looking at to
 mmc-gui/
 ├── src/                        # Frontend (SolidJS)
 │   ├── index.tsx               # Router (/monitoring, /logviewer)
-│   ├── App.tsx                 # Top navigation, theme, version info
+│   ├── app.tsx                 # Top navigation, theme, version info
 │   ├── pages/
-│   │   ├── Monitoring.tsx      # Monitoring page
-│   │   └── LogViewer.tsx       # Log Viewer page
+│   │   ├── monitoring.tsx      # Monitoring page
+│   │   └── log-viewer.tsx      # Log Viewer page
 │   ├── features/
-│   │   ├── Monitoring/
-│   │   │   ├── MonitoringSidebar/  # Connect, Status, Control, Carriers, Scenario tabs
-│   │   │   ├── System/             # Line/axis/driver view and control buttons
-│   │   │   └── Websocket/          # WebsocketManager, Protobuf encoding, command/monitoring clients
-│   │   └── LogViewer/
-│   │       ├── FileHandler.ts      # CSV read/write, file dialogs
-│   │       ├── LogViewerTabPageContent.tsx
-│   │       └── Plot/               # uPlot wrapper and zoom/cursor/legend/search plugins
+│   │   ├── monitoring/
+│   │   │   ├── monitoring-sidebar/  # Connect, Status, Control, Carriers, Scenario tabs
+│   │   │   ├── system/              # Line/axis/driver view and control buttons
+│   │   │   └── websocket/           # WebSocket manager, Protobuf encoding, command/monitoring clients
+│   │   └── log-viewer/
+│   │       ├── file-handler.ts      # CSV read/write, file dialogs
+│   │       ├── log-viewer-tab-page-content.tsx
+│   │       └── plot/                # uPlot wrapper and zoom/cursor/legend/search plugins
 │   ├── components/
-│   │   ├── Panel/, Tab/        # Split panels and draggable tabs
+│   │   ├── workspace/          # Split panels (panel/) and draggable tabs (tab/)
+│   │   ├── customize/          # Customized UI components
 │   │   └── ui/                 # Park UI components
-│   ├── store/GlobalState.ts    # Global state (theme, page, IP history, etc.)
+│   ├── stores/                 # Global state (theme, page, layout, monitoring)
 │   ├── theme/                  # Panda CSS theme/recipes
 │   ├── utils/                  # Calculation utilities and tests
 │   └── proto/                  # (generated) mmc-api Protobuf TS code — not tracked by git
@@ -321,7 +322,10 @@ mmc-gui/
 
 ### Requirements
 
-1. Node.js (24 in CI) and `pnpm`
+1. Node.js 24 (pinned in `.nvmrc`) and pnpm 12.3.3 (pinned in the `packageManager` field of `package.json`;
+   pnpm switches to this version automatically). pnpm refuses to install or run scripts on any other Node
+   major version (`devEngines.runtime` in `package.json`). A version manager that reads `.nvmrc`, such as
+   [fnm](https://github.com/Schniz/fnm) with `--use-on-cd`, switches Node for you.
 2. `rustc` & `cargo` (Rust 1.98.0 in CI)
 3. [Tauri 2 prerequisites](https://tauri.app/start/prerequisites/) (on Linux, system libraries such as WebKitGTK)
 4. [GitHub CLI](https://cli.github.com/) `gh`, logged in with access to the `pmotionf/mmc-api` repository

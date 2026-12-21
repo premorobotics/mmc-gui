@@ -1,5 +1,5 @@
 import { PanelSizeContext } from "~/components/workspace/types";
-import { TabListContext } from "~/components/workspace/Tab/TabTypes";
+import { TabListContext } from "~/components/workspace/tab/tab-types";
 import { Store, SetStoreFunction } from "solid-js/store";
 
 type PageKeys = Map<string, string>;

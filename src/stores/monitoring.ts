@@ -1,5 +1,5 @@
 import { Accessor, createSignal, Setter } from "solid-js";
-import { IpAddress } from "~/features/Monitoring/MonitoringSidebar/IpHistory";
+import { IpAddress } from "~/features/monitoring/monitoring-sidebar/ip-history";
 
 export const [apiVersion, setApiVersion] = createSignal<string>("");
 

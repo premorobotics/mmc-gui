@@ -8,8 +8,8 @@ import {
   TabContext,
   TabListContext,
   TabType,
-} from "~/components/workspace/Tab/TabTypes";
-import { TabPageType } from "~/components/workspace/Tab/TabTypes";
+} from "~/components/workspace/tab/tab-types";
+import { TabPageType } from "~/components/workspace/tab/tab-types";
 import { reconcile } from "solid-js/store";
 import { unwrap } from "solid-js/store";
 
