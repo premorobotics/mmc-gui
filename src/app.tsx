@@ -67,6 +67,8 @@ function App(props: RouteSectionProps) {
     document.documentElement.dataset.theme = theme_str;
     setGlobalState("theme", theme_str);
 
+    await invoke("version").then((ver) => setVersion(ver as string));
+
     detectApiVersion();
 
     const prebuildFunctions = [getStoreValues()];
@@ -106,7 +108,6 @@ function App(props: RouteSectionProps) {
   }
 
   const [version, setVersion] = createSignal("0.0.0");
-  invoke("version").then((ver) => setVersion(ver as string));
 
   const navigate = useNavigate();
 
