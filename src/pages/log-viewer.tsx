@@ -9,6 +9,7 @@ import { generateNewLogViewerTab } from "~/features/log-viewer/tab-factory";
 import { addNewTab, createLayout } from "~/stores/layout/layout-dao";
 import { createSignal, onMount } from "solid-js";
 import { Show } from "solid-js";
+import { toErrorMessage } from "~/utils/to-error-message";
 
 function LogViewer() {
   const [render, setRender] = createSignal<boolean>(false);
@@ -25,11 +26,14 @@ function LogViewer() {
       const newTab = generateNewLogViewerTab(filePath);
       addNewTab(key, newTab);
     } catch (e) {
-      toaster.create({
-        title: "Log viewer tab failed",
-        description: e as string,
-        type: "error",
-      });
+      const errorMessage = toErrorMessage(e);
+      if (errorMessage) {
+        toaster.create({
+          title: "Log viewer tab failed",
+          description: errorMessage.description,
+          type: "error",
+        });
+      }
     }
   }
 

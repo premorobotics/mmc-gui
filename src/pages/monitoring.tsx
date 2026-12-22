@@ -33,6 +33,7 @@ import { ScenarioPage } from "~/features/monitoring/monitoring-sidebar/scenario-
 import { MonitoringWorkspace } from "~/features/monitoring/monitoring-workspace.tsx";
 import { MonitoringToolBar } from "~/features/monitoring/monitoring-tool-bar.tsx";
 import { Response_Track_Line } from "~/proto/mmc/layout_pb.ts";
+import { toErrorMessage } from "~/utils/to-error-message.ts";
 
 export type LineConfig = Omit<
   Response_TrackConfig_Line,
@@ -204,10 +205,11 @@ function Monitoring() {
       if (error instanceof WebSocketError.ConnectError) {
         deleteIpHistory(ip, port);
       }
-      if (error instanceof Error) {
+      const errorMessage = toErrorMessage(error);
+      if (errorMessage) {
         toaster.create({
-          title: error.name,
-          description: error.message,
+          title: errorMessage.name,
+          description: errorMessage.description,
           type: "error",
         });
         setConnectState(ConnectState.Disconnected);
@@ -295,7 +297,7 @@ function Monitoring() {
           },
           autoSave: false,
         });
-        store.set("ipHistory", ipHistory());
+        await store.set("ipHistory", ipHistory());
       },
       { defer: true },
     ),
