@@ -1,11 +1,11 @@
-import { Response_Layout_Carrier } from "~/proto/mmc/layout_pb";
+import { Response_Track_Carrier } from "~/proto/mmc/layout_pb";
 import { Pose } from "~/proto/mmc/layout_pb";
 import { CARRIER_WIDTH_RATIO, FONT_SIZE } from "./Constants";
 import { poseTransform } from "./Geometry";
 import { px } from "./Geometry";
 
 export const Carrier = (carrierProps: {
-  carrier: Response_Layout_Carrier;
+  carrier: Response_Track_Carrier;
   carrierLength: number;
   pose: Pose;
   lineName: string;

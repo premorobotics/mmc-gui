@@ -1,4 +1,4 @@
-import { Pose, Response_Layout_Line } from "~/proto/mmc/layout_pb";
+import { Pose, Response_Track_Line } from "~/proto/mmc/layout_pb";
 import { TRACK_WIDTH_RATIO, TRACK_FONT_SIZE, VIEW_PADDING } from "./Constants";
 
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
@@ -31,8 +31,8 @@ export const px = (pixels: number, scale?: number) => pixels / (scale ?? 1);
  * detected. Once detected, the server derives it from the shuttle carrier.
  */
 export const shuttleOffset = (
-  line: Response_Layout_Line,
-  layout: Response_Layout_Line[],
+  line: Response_Track_Line,
+  layout: Response_Track_Line[],
 ) => {
   const { shuttle, pose } = line;
   const parent = layout.find(({ id }) => id === shuttle?.staticLine);
@@ -60,7 +60,7 @@ export const shuttleOffset = (
  */
 export const bounds = (
   prev: Bounds | null,
-  layout: Response_Layout_Line[],
+  layout: Response_Track_Line[],
   carrierLength: (lineId: number) => number,
 ): Bounds | null => {
   let next = prev;

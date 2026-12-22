@@ -2,7 +2,7 @@ import { createMemo } from "solid-js";
 import { For, Show } from "solid-js/web";
 import { Text } from "~/components/ui/text.tsx";
 import { Line, LineConfig } from "~/pages/Monitoring";
-import { Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
+import { Response_Track_Line } from "~/proto/mmc/layout_pb.ts";
 import { DEFAULT_CARRIER_LENGTH } from "./Constants";
 import { shuttleOffset, trackWidth } from "./Geometry";
 import { LineLabel } from "./LineLabel";
@@ -12,7 +12,7 @@ import { Track } from "./Track";
 import { createAutoResize } from "./CreateAutoResize";
 
 export type TopViewProps = {
-  layout: Response_Layout_Line[];
+  layout: Response_Track_Line[];
   lines: LineConfig[];
   systems: Line[];
 };
@@ -57,7 +57,7 @@ export function TopView(props: TopViewProps) {
     carrierLength,
   );
 
-  const shuttleTransform = (line: Response_Layout_Line) => {
+  const shuttleTransform = (line: Response_Track_Line) => {
     const { x, y } = shuttleOffset(line, props.layout);
     return `translate(${x} ${y})`;
   };

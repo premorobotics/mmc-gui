@@ -1,12 +1,12 @@
 import { LineConfig } from "~/pages/Monitoring";
-import { Response_Layout_Line, Pose } from "~/proto/mmc/layout_pb";
+import { Response_Track_Line, Pose } from "~/proto/mmc/layout_pb";
 import { createMemo, For, Show } from "solid-js";
 import { poseTransform, showText } from "./Geometry";
 import { TrackText } from "./TrackText";
 import { Response_Line_Axis_State } from "~/proto/mmc/info_pb";
 
 export const Track = (trackProps: {
-  line: Response_Layout_Line;
+  line: Response_Track_Line;
   pose: Pose;
   width: number;
   config?: LineConfig;

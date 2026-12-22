@@ -1,10 +1,10 @@
 import { createSignal, onMount, onCleanup, createMemo } from "solid-js";
-import { Response_Layout_Line } from "~/proto/mmc/layout_pb";
+import { Response_Track_Line } from "~/proto/mmc/layout_pb";
 import { Bounds, Size, bounds, fitViewBox } from "./Geometry";
 
 export function createAutoResize(
   container: () => HTMLDivElement,
-  layout: Response_Layout_Line[],
+  layout: Response_Track_Line[],
   carrierLength: (lineId: number) => number,
 ) {
   const [size, setSize] = createSignal<Size>({ width: 0, height: 0 });
