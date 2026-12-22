@@ -38,13 +38,14 @@ import { Text } from "~/components/ui/text.tsx";
 //@ts-ignore This file is generate after run compiler.
 import api from "src-tauri/generated/api.json";
 import { load } from "@tauri-apps/plugin-store";
-import { IpAddress } from "./features/monitoring/monitoring-sidebar/ip-history.tsx";
+import { ipAddressSchema } from "./features/monitoring/monitoring-sidebar/ip-history.tsx";
 import { Toaster } from "./components/ui/toast.tsx";
 import { css } from "styled-system/css/css";
 import * as Popover from "./components/ui/popover.tsx";
 import { IconButton } from "./components/ui/icon-button.tsx";
 import { Portal } from "solid-js/web";
 import { Button } from "./components/ui/button.tsx";
+import * as z from "zod";
 
 type PageMeta = {
   icon: ValidComponent;
@@ -102,8 +103,9 @@ function App(props: RouteSectionProps) {
     });
     const hasIpHistory = await store.has("ipHistory");
     if (hasIpHistory) {
-      const getIpHistory = (await store.get("ipHistory")) as IpAddress[];
-      setIpHistory(getIpHistory);
+      const getIpHistory = await store.get("ipHistory");
+      const result = z.array(ipAddressSchema).safeParse(getIpHistory);
+      setIpHistory(result.success ? result.data : []);
     }
   }
 
