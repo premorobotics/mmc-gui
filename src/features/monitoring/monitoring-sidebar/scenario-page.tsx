@@ -16,6 +16,7 @@ import { CarrierState } from "./carrier-page";
 import { LineConfig } from "~/pages/monitoring";
 import { ScenarioScriptBlock } from "./scenario-page/scenario-script-block";
 import { ScriptList } from "./scenario-page/script-list";
+import { toErrorMessage } from "~/utils/to-error-message";
 
 const mmcCommandField = [
   "initialize",
@@ -241,9 +242,9 @@ export function ScenarioPage(props: {
   createEffect(
     on(
       () => startScenario(),
-      () => {
+      async () => {
         if (startScenario()) {
-          runScenarioCommand(scenarioCommands);
+          await runScenarioCommand(scenarioCommands);
         }
       },
       { defer: true },
@@ -263,7 +264,13 @@ export function ScenarioPage(props: {
         } catch (e) {
           setCurrentRunningCommand(null);
           setStartScenario(false);
-          toaster.create({ title: "Scenario Error", description: e as string });
+          const errorMessage = toErrorMessage(e);
+          if (errorMessage) {
+            toaster.create({
+              title: "Scenario Error",
+              description: errorMessage.description,
+            });
+          }
           break;
         }
       } else if (command.case === "wait") {
@@ -283,7 +290,13 @@ export function ScenarioPage(props: {
           }
         } catch (e) {
           setStartScenario(false);
-          toaster.create({ title: "Scenario Error", description: e as string });
+          const errorMessage = toErrorMessage(e);
+          if (errorMessage) {
+            toaster.create({
+              title: "Scenario Error",
+              description: errorMessage.description,
+            });
+          }
           setCurrentRunningCommand(null);
           break;
         }

@@ -67,6 +67,12 @@ export default defineConfig([
     // All files and folders in src/ use kebab-case (see CONTRIBUTING.md).
     files: ["src/**/*.{ts,tsx}"],
     plugins: { "check-file": checkFile },
+    languageOptions: {
+      parserOptions: {
+        projectService: true,
+        tsconfigRootDir: import.meta.dirname,
+      },
+    },
     rules: {
       "@typescript-eslint/no-restricted-imports": [
         "error",
@@ -78,7 +84,8 @@ export default defineConfig([
               { regex: "^\\.\\./\\.\\./", message: "Use the ~/ alias instead of ../../" },
             ],
           },
-      ]
+      ],
+      "@typescript-eslint/no-floating-promises": "error"
     },
   },
   globalIgnores([
