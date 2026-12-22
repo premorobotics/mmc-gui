@@ -4,8 +4,15 @@ import { For, Show } from "solid-js";
 import { IconButton } from "~/components/ui/icon-button";
 import { IconX } from "@tabler/icons-solidjs";
 import { createSignal } from "solid-js";
+import * as z from "zod";
 
-export type IpAddress = { ip: string; port: string; name?: string };
+export const ipAddressSchema = z.object({
+  ip: z.string().default(""),
+  port: z.string().default(""),
+  name: z.string().nullable().default(null),
+});
+
+export type IpAddress = z.infer<typeof ipAddressSchema>;
 
 export type IpHistoryProps = {
   ipHistory: IpAddress[];
