@@ -32,7 +32,7 @@ import { WebSocketError } from "~/features/Monitoring/Websocket/WebsocketManager
 import { ScenarioPage } from "../features/Monitoring/MonitoringSidebar/ScenarioPage.tsx";
 import { MonitoringToolBar } from "~/features/Monitoring/MonitoringToolBar.tsx";
 import { MonitoringWorkspace } from "~/features/Monitoring/MonitoringWorkspace.tsx";
-import { Response_Layout_Line } from "~/proto/mmc/layout_pb.ts";
+import { Response_Track_Line } from "~/proto/mmc/layout_pb.ts";
 
 export type LineConfig = Omit<
   Response_TrackConfig_Line,
@@ -326,7 +326,7 @@ function Monitoring() {
   });
 
   const [topViewMode, setTopViewMode] = createSignal<boolean>(false);
-  const [layout, setLayout] = createStore<Response_Layout_Line[]>([]);
+  const [layout, setLayout] = createStore<Response_Track_Line[]>([]);
 
   return (
     <Show when={showConnectPage()}>

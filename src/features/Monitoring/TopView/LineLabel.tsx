@@ -1,10 +1,10 @@
-import { Pose, Response_Layout_Line } from "~/proto/mmc/layout_pb";
+import { Pose, Response_Track_Line } from "~/proto/mmc/layout_pb";
 import { LABEL_GAP, CARRIER_WIDTH_RATIO, FONT_SIZE } from "./Constants";
 import { direction } from "./Geometry";
 import { px } from "./Geometry";
 
 export const LineLabel = (labelProps: {
-  line: Response_Layout_Line;
+  line: Response_Track_Line;
   lineName: string;
   pose: Pose;
   carrierLength: number;

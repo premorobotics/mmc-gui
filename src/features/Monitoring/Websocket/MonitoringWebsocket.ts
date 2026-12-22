@@ -7,7 +7,7 @@ import {
 } from "./WebsocketManager";
 import { Request_Kind, Response_TrackConfig_Line } from "~/proto/mmc/core_pb";
 import { Response_Line } from "~/proto/mmc/info_pb";
-import { Response_Layout_Line } from "~/proto/mmc/layout_pb";
+import { Response_Track_Line } from "~/proto/mmc/layout_pb";
 
 export class MonitoringWebsocket {
   private readonly socket = new WebsocketManager();
@@ -61,17 +61,17 @@ export class MonitoringWebsocket {
     }
   }
 
-  async getLayout(lines: number[]): Promise<Response_Layout_Line[]> {
+  async getLayout(lines: number[]): Promise<Response_Track_Line[]> {
     const payload: Request = {
       body: {
         case: "layout",
         value: {
-          layout: {
+          track: {
             lines: lines,
             layoutCarrier: true,
             layoutLine: true,
             layoutShuttle: true,
-            $typeName: "mmc.layout.Request.Layout",
+            $typeName: "mmc.layout.Request.Track",
           },
           $typeName: "mmc.layout.Request",
         },
@@ -85,7 +85,7 @@ export class MonitoringWebsocket {
 
     if (decodeResponse.body.case === "layout") {
       const layout = decodeResponse.body.value;
-      if (layout.body.case === "layout") {
+      if (layout.body.case === "track") {
         const layoutLine = layout.body.value;
         return layoutLine.lines;
       } else {
