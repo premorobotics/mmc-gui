@@ -21,23 +21,28 @@ the GUI and MMC API versions. The app opens on the Monitoring page.
 Connect to an MMC server to watch line, driver, axis and carrier states in real time and send commands.
 
 ```
-┌──────────────────────────────────────────────┐
-│ System view (lines / drivers / axes / carriers) │  ← shown after connecting
-├──────────────────────────────────────────────┤  ← drag to resize
-│ Connect │ Status │ Control │ Carriers │ Scenario  [⌄] │  ← bottom tabs (⌄ to collapse/expand)
-│ Tab content                                   │
-└──────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────┐
+│ Legend          [Topview / Control Mode] [Scenario] [Server] │  ← toolbar
+├───────────────────────────────────────────┬─────────────────┤
+│ Control Mode or Top view                  │ Scenario        │
+│ (lines / drivers / axes / carriers)       │ (hidden by      │
+├───────────────────────────────────────────┤  default)       │
+│ Errors │ Carriers                     [⌄] │                 │
+│ Tab content                               │                 │
+└───────────────────────────────────────────┴─────────────────┘
 ```
+
+Until a server is connected, only the [connect page](#connect-page) is shown. Drag the dividers to resize the
+areas, and use ⌄ to collapse or expand the bottom tabs.
 
 ### Communication
 
-- The app opens **three** `ws://<IP>:<Port>` WebSockets to one server at the same time.
+- The app opens **two** `ws://<IP>:<Port>` WebSockets to one server at the same time.
 
-  | Socket      | Purpose                                                   |
-  | ----------- | --------------------------------------------------------- |
-  | Monitoring  | Line config and server name requests, status polling      |
-  | Command     | Commands sent from the system view, Carriers and Scenario |
-  | Clear Error | Automatic error clearing (Control tab)                    |
+  | Socket     | Purpose                                                        |
+  | ---------- | -------------------------------------------------------------- |
+  | Monitoring | Line config, server name and layout requests, status polling   |
+  | Command    | Commands sent from Control Mode, the Carriers tab and Scenario |
 
 - Messages use the Protobuf format from [mmc-api](https://github.com/pmotionf/mmc-api).
   Each request times out after **1 second**.
@@ -46,43 +51,54 @@ Connect to an MMC server to watch line, driver, axis and carrier states in real 
 - After a command is accepted by the server, the GUI keeps checking its status until it is **COMPLETED**.
   Buttons therefore stay in the "sending" state until the server has finished the command.
 - While connected, the app continuously polls axis and driver states, errors and carrier states for all lines.
-- If polling fails (timeout or disconnect), all sockets are closed, the view is cleared and a
+  The layout is polled only while the top view is shown.
+- If polling fails (timeout or disconnect), both sockets are closed, the app returns to the connect page and a
   **Server Connection Error** toast is shown.
 
-### Connect tab
+### Connect page
 
 | Area                           | Description                                                                                                                                                                                                                                                                                                                           |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **IP / Port inputs + Connect** | Connect to a server entered manually. The button changes from `Connect` → `Connecting` (spinner) → `Disconnect`. If connecting takes longer than 3 seconds, a **Too long? Click to cancel** link appears.                                                                                                                             |
-| **Scan Server → Scan**         | The Rust command `get_server_addrs` lists the **/24 subnet (254 addresses)** of the PC's IPv4 address, and the app tries **port 443** on every address in parallel. Servers that respond are listed as **Name / IP / Port**; if none are found, `Not found.` is shown. Scan results are not saved.                                    |
+| **IP / Port inputs + Connect** | Connect to a server entered manually. Press `Enter` or the button to connect. If connecting takes longer than 3 seconds, a **Too long? Click to cancel** link appears.                                                                                                                                                                |
+| **Scan Server → Scan**         | The Rust command `get_server_addrs` lists the **/24 subnet (254 addresses)** of the PC's IPv4 address, and the app tries **port 443** on every address in parallel. Servers that respond are listed as **Name / IP / Port**; scan results are not saved.                                                                              |
 | **Recent (IP history)**        | Each successfully connected server is added to the top together with its name (duplicates by IP + port are removed). Remove an entry with the X that appears on hover; addresses that fail to connect are removed automatically. The list is saved under the `ipHistory` key in the Tauri `store.json` and loaded on the next launch. |
 
-- Click a row in either list to connect to that server. If another server is connected, it is disconnected first.
+- Click a row in either list to connect to that server.
 - After connecting, the app fetches the track configuration (lines, number of axes, carrier/axis length, drivers)
   and sets the speed and acceleration of every line to **40% / 40%**.
 
-### System view (top)
+### Toolbar
+
+| Item                                                | Description                                                                                       |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| **Change to Topview Mode / Change to Control Mode** | Switches the main area between [Control Mode](#control-mode) (default) and [Top view](#top-view). |
+| **Scenario**                                        | Shows or hides the [Scenario panel](#scenario-panel) on the right.                                |
+| **Server name**                                     | Shows the name, address and number of lines of the connected server, and **Disconnect**.          |
+
+### Control Mode
 
 Each line is shown as an accordion (all expanded by default). Lines can be reordered by dragging, but this only changes the display order.
 
-- **Line name**
-  - Hover to see Axes, Carrier Length, Axis Length, Speed and Acceleration.
-  - A red dot means the line has errors; hover it to see them.
+- **Line header**
+  - Shows the number of drivers, axes and carriers, and the line's Speed and Acceleration.
+  - Hover the line name to see Axes, Carrier Length, Axis Length, Speed and Acceleration.
+  - A red badge shows the number of errors on the line; hover it to see them.
 - **Driver N badge**
   - Green when connected.
   - ⏸ icon = paused, ⚠ icon = stopped.
-  - A red dot indicates driver errors: controlLoopTimeExceeded, inverterOverheat, undervoltage, overvoltage, commErrorPrev/Next.
+  - A red border and dot indicate driver errors; hover the dot to see them: controlLoopTimeExceeded, inverterOverheat, undervoltage, overvoltage, commErrorPrev/Next.
 - **Axis N badge**
   - Color: orange = waiting for pull (waitingPull), green = motor active (motorActive), grey = idle.
   - Thick green border: left = hallAlarmBack, right = hallAlarmFront.
-  - Red dot: overcurrent.
-  - If a carrier is on the axis, **Carrier N**, **Pos** (mm, hidden when 0) and **State** (e.g. `MOVE COMPLETED`) are shown.
+  - Red border and dot: overcurrent.
+  - If a carrier is on the axis, **Carrier N**, **Pos** (mm) and **State** (e.g. `Move completed`) are shown.
 
 **Line menu (`…`)**
 
 | Item                                | Description                                                                                                                                          |
-| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+ ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Speed % / Acceleration % + Save** | Save is enabled once a value changes. These values are **stored in the GUI only** and are sent to the server with later Push / Pull / Move commands. |
+| **Clear Error**                     | Clears the errors of the line.                                                                                                                       |
 | **Calibrate**                       | Calibrates the line. Enabled only when the line has no carriers and a hall alarm is active **on axis 1 only**.                                       |
 
 **Axis menu (`…`)**
@@ -94,25 +110,36 @@ Each line is shown as an accordion (all expanded by default). Lines can be reord
 | **Initialize**   | Direction (default Forward), Carrier ID, Link Axis (None / Left / Right) | Initializes the carrier on the axis.                                                               |
 | **Deinitialize** | -                                                                        | Replaces Initialize when a carrier is on the axis.                                                 |
 
-While a command is being sent, its button shows a spinner, and Push / Pull on other axes and the line's Save / Calibrate are disabled.
+While a command is being sent, its button shows a spinner, and Push / Pull on other axes and the line's Save / Clear Error / Calibrate are disabled.
 
-### Status tab
+### Top view
 
-- A two-column **Location / Error** table lists the current errors.
-  - Location has the form `<line> driver N` or `<line> axis N`.
+Draws the lines and carriers as seen from above, at the position and angle given by the server. The drawing is
+scaled to fit the area. The top view is for watching only; switch back to Control Mode to send commands.
+
+| Drawing            | Meaning                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| Gray track         | A line with its name. The upper half shows the drivers (`D1`, `D2`, …) and the lower half the axis numbers.    |
+| Box with a number  | A carrier and its ID. Hover it to see the line it is on.                                                       |
+| Orange axis        | The axis is waiting for a pull.                                                                                |
+| Red area           | A driver error (upper half) or an axis error (lower half). Hover it to see the error names.                    |
+| Faded, dashed line | A line carried by a shuttle whose carrier is not detected. Its position is an estimate on the shuttle's track. |
+
+- Driver and axis numbers are hidden when the drawing is too small to read them. Enlarge the area to show them.
+- The server must have a layout (`layout.json5`). **Without one, opening the top view closes the server connection.**
+- Motor active, hall sensors, carrier states and paused / stopped drivers are shown in Control Mode only.
+
+### Errors tab
+
+- A two-column **Location / Error** table lists the current errors. The tab shows the number of errors.
+  - Location has the form `<line> · Driver N` or `<line> · Axis N`.
   - Error lists the names of the error fields that are true (e.g. `overcurrent`).
-- `No errors.` is shown when there are none.
-- Driver error rows are hidden while automatic clearing (Control tab) is on.
-
-### Control tab
-
-- **Clear Errors Automatically** switch (off by default): clears non-critical errors automatically.
-- On every poll, for each line that _has driver errors but no axis error (overcurrent)_, the app sends
-  `ClearErrors(line)` over the Clear Error socket. Axis errors are never cleared automatically.
+- `No errors. All drivers and axes are OK.` is shown when there are none.
+- To clear errors, use **Clear Error** in the line menu of Control Mode.
 
 ### Carriers tab
 
-Enabled when at least one carrier exists. Each line has an accordion with a move form for every carrier.
+Enabled when at least one carrier exists. The tab shows the number of carriers. Each line has an accordion with a move form for every carrier.
 
 | Input                   | Description                                                                                                                  |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -120,9 +147,9 @@ Enabled when at least one carrier exists. Each line has an accordion with a move
 | **Control Mode**        | Position / Velocity                                                                                                          |
 | **Move** (or Enter)     | Sends a Move command using the line's Speed / Acceleration.                                                                  |
 
-### Scenario tab
+### Scenario panel
 
-Enabled only while connected to a server. Build a sequence by dragging command blocks, then run the sequence **in a loop**.
+Open it with **Scenario** in the toolbar. Hiding the panel keeps the sequence. Build a sequence by dragging command blocks, then run the sequence **in a loop**.
 
 ```
 ┌ Start/Stop ───────────────────────────────────┐
@@ -157,10 +184,12 @@ Enabled only while connected to a server. Build a sequence by dragging command b
 - **Start** runs the blocks from top to bottom, then starts again from the first block.
 - The running block is highlighted with a border, and the sequence cannot be edited while running.
 - A Wait block waits until the given carrier reaches the given state.
+- If a Wait block times out or its carrier is not on the line, the rest of the sequence is skipped and it starts
+  again from the first block.
 - **Stop** stops the scenario after the command currently running has finished.
 - If a command fails, or a Wait block has Carrier 0, the scenario stops with a **Scenario Error** toast.
 - Scenarios are not saved and are lost when you disconnect.
-- Scenario commands use the same Command socket as the system view. Sending a manual command while a scenario
+- Scenario commands use the same Command socket as Control Mode. Sending a manual command while a scenario
   is running may fail with `Already sending command`.
 
 ---
@@ -185,10 +214,27 @@ Open MMC log CSV files and analyze them as [uPlot](https://github.com/leeoniya/u
 - Each file opens in its own tab, named after the file without its extension. Double-click a tab name to rename it.
 - **Dragging tabs**
   - Drag within the tab bar to reorder tabs.
-  - Drop near the left or right edge of a panel to **split the panel side by side** (when the panel has 2 or more tabs).
+  - Drop near the left, right, top or bottom edge of a panel to **split the panel** in that direction (when the panel
+    has 2 or more tabs). See [Split panels](#split-panels).
   - Drop onto another panel to move the tab there.
   - Press `Esc` while dragging to cancel.
 - Tab state such as graph layout, colors and zoom range is kept when switching pages, but is reset when the app restarts.
+
+### Split panels
+
+Panels can be split again inside a split panel, so side-by-side and stacked panels can be combined freely.
+
+```
+┌ [file_a] ─────────┬ [file_b] ─────────┐
+│                   │                   │
+│                   ├ [file_c] ─────────┤  ← file_c dropped at the bottom edge
+│                   │                   │
+└───────────────────┴───────────────────┘
+```
+
+- While dragging a tab, the area where it will be placed is highlighted.
+- Drag the divider between panels to resize them.
+- A panel closes when its last tab is moved or closed, and the panel next to it takes its space.
 
 ### CSV format
 
@@ -199,13 +245,19 @@ axis1.position,axis1.velocity,driver1.connected,driver1.state
 ```
 
 - **The first line is the header**, and every column becomes a series.
-- **The x axis is the row number (`Cycle`)**. The first column is not used as the x axis.
+- **The x axis is the row number (`Cycle`)**, unless the file has a column named exactly `timestamp`.
+- **A `timestamp` column becomes the x axis** and is not shown as a series.
+  - It holds Unix time. Seconds, milliseconds, microseconds and nanoseconds are detected from the size of the first value.
+  - The axis shows the local time, and the legend shows the date and time at the cursor with microseconds.
 - `true` / `false` are shown as 1 / 0.
 - Strings of the form `Name(number)` are treated as **enum columns**. The number is plotted, and the legend
   and tooltip show `Name(number)`.
-- A trailing comma at the end of a line is allowed.
+- One trailing comma at the end of a line is allowed. Both LF and CRLF line endings are supported.
+- Every row must have as many values as the header, and neither names nor values may be blank.
+- Every value must be a finite number, `true` / `false` or an enum. A single `NaN` or other text rejects the whole file.
 - If the file is invalid, an **Invalid File** toast explains why and the tab is closed.
-  Messages include `File is empty`, `Missing data.`, `Header and data length mismatch.` and `Data has invalid value.`
+  Messages include `File is empty`, `Missing data.`, `Header and data length mismatch.`, `Data has invalid value.`,
+  `Invalid value "…" in column "…"` and `Invalid CSV data at …`.
 
 ### Graphs (stacking several)
 
@@ -249,7 +301,7 @@ Zooming and panning never go beyond the original data range.
 - Drag the divider to change its width (shared by all graphs), and use the arrow button at the graph edge to collapse or expand it.
 - **Search series**: filters series names with fuzzy search.
 - **Select**: shows a checkbox for each series (used by Split).
-- The 👁 button hides or shows all listed series at once. Next to it is the `Cycle` (row number) at the cursor.
+- The 👁 button hides or shows all listed series at once. Next to it is the `Cycle` (row number) or `timestamp` at the cursor.
 - **Series rows**
   - Click a name to show or hide the series. `Shift`+click toggles a whole range.
   - The value at the cursor is shown on the right.
@@ -265,6 +317,8 @@ The **Save** button on each graph saves the data you are currently looking at to
   - Only the **visible series** of that graph.
   - Only the **rows within the current x range**.
   - Columns whose name contains `acceleration` are excluded.
+- **Files with a `timestamp` column cannot be saved correctly yet.** The rows are selected by row number, not by time,
+  and the `timestamp` column is left out. Do not overwrite the original file.
 - Enum columns are written in their `Name(number)` form.
 - The save dialog defaults to the original file's folder, with the tab name as the file name.
 - If you saved to a different path, click the path button in the completion toast to open the saved file in a new tab.
@@ -280,6 +334,7 @@ The **Save** button on each graph saves the data you are currently looking at to
 | UI / styling  | Park UI (Ark UI), Panda CSS, Tabler Icons                                      |
 | Communication | WebSocket + Protobuf (`@bufbuild/protobuf`, `buf`)                             |
 | Graphs        | uPlot, udsv (CSV parser)                                                       |
+| Validation    | Zod                                                                            |
 | Testing       | Vitest (jsdom, vitest-canvas-mock)                                             |
 
 ## Project structure
@@ -294,15 +349,16 @@ mmc-gui/
 │   │   └── log-viewer.tsx      # Log Viewer page
 │   ├── features/
 │   │   ├── monitoring/
-│   │   │   ├── monitoring-sidebar/  # Connect, Status, Control, Carriers, Scenario tabs
-│   │   │   ├── system/              # Line/axis/driver view and control buttons
+│   │   │   ├── monitoring-sidebar/  # Connect page, Errors and Carriers tabs, Scenario panel
+│   │   │   ├── system/              # Control Mode: line/axis/driver view and control buttons
+│   │   │   ├── top-view/            # Top view: SVG drawing of lines, carriers and errors
 │   │   │   └── websocket/           # WebSocket manager, Protobuf encoding, command/monitoring clients
 │   │   └── log-viewer/
 │   │       ├── file-handler.ts      # CSV read/write, file dialogs
 │   │       ├── log-viewer-tab-page-content.tsx
 │   │       └── plot/                # uPlot wrapper and zoom/cursor/legend/search plugins
 │   ├── components/
-│   │   ├── workspace/          # Split panels (panel/) and draggable tabs (tab/)
+│   │   ├── workspace/          # Nested split panels (panel/) and draggable tabs (tab/)
 │   │   ├── customize/          # Customized UI components
 │   │   └── ui/                 # Park UI components
 │   ├── stores/                 # Global state (theme, page, layout, monitoring)
