@@ -146,7 +146,9 @@ export class FileHandler implements IFileHandler {
       const checkRowLength = rows.some(
         (row) =>
           row.split(",").filter((row) => row.trim().length > 0).length !==
-          local_header.length,
+            local_header.length ||
+          // udsv never returns when blank columns make the row lengths differ.
+          row.replace(/,$/, "").split(",").length !== local_header.length,
       );
       if (checkRowLength) {
         return reject("Header and data length mismatch.");
