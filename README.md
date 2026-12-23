@@ -22,7 +22,7 @@ Connect to an MMC server to watch line, driver, axis and carrier states in real 
 
 ```
 ┌─────────────────────────────────────────────────────────────┐
-│ Legend          [Topview / Control Mode] [Scenario] [Server] │  ← toolbar
+│ Legend   [Emergency stop] [Topview] [Scenario] [Server]     │  ← toolbar
 ├───────────────────────────────────────────┬─────────────────┤
 │ Control Mode or Top view                  │ Scenario        │
 │ (lines / drivers / axes / carriers)       │ (hidden by      │
@@ -37,12 +37,13 @@ areas, and use ⌄ to collapse or expand the bottom tabs.
 
 ### Communication
 
-- The app opens **two** `ws://<IP>:<Port>` WebSockets to one server at the same time.
+- The app opens **three** `ws://<IP>:<Port>` WebSockets to one server at the same time.
 
-  | Socket     | Purpose                                                        |
-  | ---------- | -------------------------------------------------------------- |
-  | Monitoring | Line config, server name and layout requests, status polling   |
-  | Command    | Commands sent from Control Mode, the Carriers tab and Scenario |
+  | Socket         | Purpose                                                                     |
+  | -------------- | --------------------------------------------------------------------------- |
+  | Monitoring     | Line config, server name and layout requests, status polling                |
+  | Command        | Commands sent from Control Mode, the Carriers tab and Scenario, and Resume  |
+  | Emergency stop | Only the emergency stop, so it can be sent while another command is running |
 
 - Messages use the Protobuf format from [mmc-api](https://github.com/pmotionf/mmc-api).
   Each request times out after **1 second**.
@@ -52,7 +53,7 @@ areas, and use ⌄ to collapse or expand the bottom tabs.
   Buttons therefore stay in the "sending" state until the server has finished the command.
 - While connected, the app continuously polls axis and driver states, errors and carrier states for all lines.
   The layout is polled only while the top view is shown.
-- If polling fails (timeout or disconnect), both sockets are closed, the app returns to the connect page and a
+- If polling fails (timeout or disconnect), all sockets are closed, the app returns to the connect page and a
   **Server Connection Error** toast is shown.
 
 ### Connect page
@@ -69,11 +70,16 @@ areas, and use ⌄ to collapse or expand the bottom tabs.
 
 ### Toolbar
 
-| Item                                                | Description                                                                                       |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| **Change to Topview Mode / Change to Control Mode** | Switches the main area between [Control Mode](#control-mode) (default) and [Top view](#top-view). |
-| **Scenario**                                        | Shows or hides the [Scenario panel](#scenario-panel) on the right.                                |
-| **Server name**                                     | Shows the name, address and number of lines of the connected server, and **Disconnect**.          |
+| Item                                                | Description                                                                                                            |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **Emergency stop**                                  | Stops all lines, removes the commands queued in the server and stops the running scenario. No confirmation is asked.   |
+| **Resume**                                          | Shown only while a driver is stopped. Resumes all lines after a confirmation. The scenario does not restart by itself. |
+| **Change to Topview Mode / Change to Control Mode** | Switches the main area between [Control Mode](#control-mode) (default) and [Top view](#top-view).                      |
+| **Scenario**                                        | Shows or hides the [Scenario panel](#scenario-panel) on the right.                                                     |
+| **Server name**                                     | Shows the name, address and number of lines of the connected server, and **Disconnect**.                               |
+
+> **Warning:** **Emergency stop** is sent over the network and does not work when the connection is lost.
+> It does not replace the physical emergency stop button.
 
 ### Control Mode
 
@@ -96,7 +102,7 @@ Each line is shown as an accordion (all expanded by default). Lines can be reord
 **Line menu (`…`)**
 
 | Item                                | Description                                                                                                                                          |
- ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Speed % / Acceleration % + Save** | Save is enabled once a value changes. These values are **stored in the GUI only** and are sent to the server with later Push / Pull / Move commands. |
 | **Clear Error**                     | Clears the errors of the line.                                                                                                                       |
 | **Calibrate**                       | Calibrates the line. Enabled only when the line has no carriers and a hall alarm is active **on axis 1 only**.                                       |
@@ -186,7 +192,8 @@ Open it with **Scenario** in the toolbar. Hiding the panel keeps the sequence. B
 - A Wait block waits until the given carrier reaches the given state.
 - If a Wait block times out or its carrier is not on the line, the rest of the sequence is skipped and it starts
   again from the first block.
-- **Stop** stops the scenario after the command currently running has finished.
+- **Stop** stops the scenario after the command currently running has finished. To stop the carriers immediately,
+  use **Emergency stop** in the [toolbar](#toolbar).
 - If a command fails, or a Wait block has Carrier 0, the scenario stops with a **Scenario Error** toast.
 - Scenarios are not saved and are lost when you disconnect.
 - Scenario commands use the same Command socket as Control Mode. Sending a manual command while a scenario
