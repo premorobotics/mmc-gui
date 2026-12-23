@@ -125,7 +125,11 @@ export class FileHandler implements IFileHandler {
       throw new Error("File is empty");
     }
     return new Promise<CsvFile>((resolve, reject) => {
-      const rows = csv_str.split("\n").filter((str) => str.trim().length > 0);
+      //To also include window \r\n enter.
+      const splitRegex = /\r?\n/;
+      const rows = csv_str
+        .split(splitRegex)
+        .filter((str) => str.trim().length > 0);
       if (rows.length < 2) {
         return reject("Missing data.");
       }
@@ -162,32 +166,25 @@ export class FileHandler implements IFileHandler {
                 .replace(/\)[^(]*$/, "");
 
               const enumSeriesName = local_header[rowIndex];
-              if (enumMappings.has(enumSeriesName)) {
-                if (
-                  !enumMappings
-                    .get(enumSeriesName)!
-                    .has(Number(removeParentheses))
-                ) {
-                  const enumTypeName = stringVal
-                    .match(/^[^(]*\(/)!
-                    .toString()
-                    .slice(0, -1);
-                  if (enumTypeName) {
-                    enumMappings
-                      .get(enumSeriesName)!
-                      .set(Number(removeParentheses), enumTypeName.toString());
-                  }
-                }
-              } else {
-                const enumValues: Map<number, string> = new Map();
-                const enumTypeName = stringVal
-                  .match(/^[^(]*\(/)!
-                  .toString()
-                  .slice(0, -1);
-                enumValues.set(Number(removeParentheses), enumTypeName);
-                enumMappings.set(enumSeriesName, enumValues);
+              const enumMatch = stringVal.match(/^[^(]*\(/);
+              if (!enumMatch) {
+                throw new Error(
+                  `Invalid value "${stringVal}" in column "${enumSeriesName}"`,
+                );
               }
-              return Number(removeParentheses);
+              const enumTypeName = enumMatch[0].slice(0, -1);
+              const enumValue = Number(removeParentheses);
+
+              const enumValues = enumMappings.get(enumSeriesName);
+              if (!enumValues) {
+                enumMappings.set(
+                  enumSeriesName,
+                  new Map([[enumValue, enumTypeName]]),
+                );
+              } else if (!enumValues.has(enumValue) && enumTypeName) {
+                enumValues.set(enumValue, enumTypeName);
+              }
+              return enumValue;
             } else {
               return val;
             }
