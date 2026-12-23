@@ -42,6 +42,15 @@ export function TopView(props: TopViewProps) {
     });
   };
 
+  const getCarrierStatus = (lineId: number, carrierId: number) => {
+    const findLine = props.systems.find((system) => system.id === lineId);
+    if (!findLine) return undefined;
+    const findCarrier = findLine.carrierState.find(
+      (carrier) => carrier.id === carrierId,
+    );
+    return findCarrier ?? undefined;
+  };
+
   // A line carried by a shuttle is on top of the line the shuttle travels on.
   const drawOrder = createMemo(() => [
     ...props.layout.filter((line) => !line.shuttle),
@@ -116,6 +125,7 @@ export function TopView(props: TopViewProps) {
                       {(pose) => (
                         <Carrier
                           carrier={carrier}
+                          carrierStatus={getCarrierStatus(line.id, carrier.id)}
                           pose={pose()}
                           scale={view()?.scale}
                           carrierLength={carrierLength(line.id)}
