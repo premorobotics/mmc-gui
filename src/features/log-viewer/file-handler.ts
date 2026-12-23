@@ -1,13 +1,15 @@
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readTextFile, writeTextFile } from "@tauri-apps/plugin-fs";
 import { inferSchema, initParser } from "udsv";
-import JSON5 from "json5";
+import * as z from "zod";
 
-type CsvFile = {
-  header: string[];
-  series: number[][];
-  enumSeriesMap?: Map<string, Map<number, string>>;
-};
+const csvFileSchema = z.object({
+  header: z.array(z.string()),
+  series: z.array(z.array(z.number())),
+  enumSeriesMap: z.map(z.string(), z.map(z.number(), z.string())).optional(),
+});
+
+type CsvFile = z.infer<typeof csvFileSchema>;
 
 interface IFileHandler {
   openFileDialog(extension: string): Promise<string | never>;
@@ -16,13 +18,7 @@ interface IFileHandler {
     filePath: string,
     formTitle?: string,
   ): Promise<string | never>;
-  readFile(path: string, fileFormat?: object): Promise<object | never>;
   readCsvFile(path: string): Promise<CsvFile | never>;
-  writeFile(
-    path: string,
-    file: object | string,
-    fileFormat?: object,
-  ): Promise<void | never>;
   writeCsvFile(path: string, csvFile: CsvFile): Promise<void | never>;
   matchFileFormat(file: object, defaultFormat: object): boolean;
 }
@@ -120,26 +116,6 @@ export class FileHandler implements IFileHandler {
       .toString();
 
     return format;
-  }
-
-  async readFile(path: string, fileFormat?: object): Promise<object | never> {
-    try {
-      const output = await readTextFile(path);
-      const parseFileToObject = JSON5.parse(output);
-
-      if (fileFormat) {
-        if (!this.matchFileFormat(parseFileToObject, fileFormat)) {
-          throw new Error("Invalid file format.");
-        }
-      }
-      return parseFileToObject;
-    } catch (e) {
-      if (e) {
-        throw new Error(e.toString());
-      } else {
-        throw new Error("The file is invalid.");
-      }
-    }
   }
 
   async readCsvFile(path: string): Promise<CsvFile | never> {
@@ -247,33 +223,22 @@ export class FileHandler implements IFileHandler {
           return parsedEnumForPlot;
         });
 
-      return resolve({
+      const result = {
         header: local_header,
         series: parsedSeriesForPlot,
         enumSeriesMap:
           Array.from(enumMappings.keys()).length > 0 ? enumMappings : undefined,
-      });
-    });
-  }
-
-  async writeFile(
-    path: string,
-    file: object,
-    fileFormat?: object,
-  ): Promise<void | never> {
-    if (fileFormat) {
-      if (!this.matchFileFormat) {
-        throw new Error("The file format is invalid.");
+      };
+      const parsed = csvFileSchema.safeParse(result);
+      if (parsed.success) {
+        return resolve(parsed.data);
+      } else {
+        const issue = parsed.error.issues[0];
+        return reject(
+          `Invalid CSV data at ${issue.path.join(",")}: ${issue.message}`,
+        );
       }
-    }
-    const file_str = JSON5.stringify(file, null, "  ");
-
-    try {
-      await writeTextFile(path, file_str);
-      return;
-    } catch (e) {
-      throw new Error(e ? (e as string) : "Fail to save file.");
-    }
+    });
   }
 
   async writeCsvFile(path: string, csvFile: CsvFile): Promise<void | never> {
