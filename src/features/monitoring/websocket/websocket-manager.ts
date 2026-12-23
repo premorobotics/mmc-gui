@@ -187,34 +187,36 @@ export class WebsocketManager implements IWebsocketManager {
   async send(buffer: Uint8Array, timeout: number): Promise<ArrayBuffer> {
     if (this._commandPending)
       throw new RequestError(ErrorKind.CommandConflicted);
+    // Check before marking the command as pending. Otherwise it stays pending
+    // forever and every later request is rejected, even after a reconnect.
+    if (!this._socket || !this.isOpen())
+      throw new RequestError(ErrorKind.Disconnected);
+    const socket = this._socket;
     this._startCommand();
 
     return await new Promise((resolve, reject) => {
-      if (!this._socket || !this.isOpen()) {
-        throw new RequestError(ErrorKind.Disconnected);
-      }
       const timeoutId = setTimeout(() => {
         this._completeCommand();
         reject(new RequestError(ErrorKind.RequestTimeout));
       }, timeout);
-      this._socket.onmessage = ({ data }: MessageEvent) => {
+      socket.onmessage = ({ data }: MessageEvent) => {
         clearTimeout(timeoutId);
         this._completeCommand();
         resolve(data);
       };
-      this._socket.onerror = () => {
+      socket.onerror = () => {
         // No useful information from WebSocket error event
       };
-      this._socket.onclose = (event) => {
+      socket.onclose = (event) => {
         clearTimeout(timeoutId);
-        this._socketCloseHandler(this._socket!);
+        this._socketCloseHandler(socket);
         return reject(
           new RequestError(ErrorKind.Disconnected, { cause: event }),
         );
       };
 
       try {
-        this._socket.send(buffer);
+        socket.send(buffer);
       } catch (err) {
         clearTimeout(timeoutId);
         this._completeCommand();
