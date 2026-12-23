@@ -51,6 +51,8 @@ export function ScenarioPage(props: {
   commandWebsocket: MmcCommandWebsocket;
   lineConfig: LineConfig[];
   carrierStates: CarrierState[];
+  running: boolean;
+  onRunningChange: (running: boolean) => void;
 }) {
   const scenarioDropDivId = "scenario_drop_space";
   const [scenarioCommands, setScenarioCommands] = createStore<
@@ -218,7 +220,7 @@ export function ScenarioPage(props: {
     while (!isSuccess) {
       await new Promise((resolve) => setTimeout(resolve, 1));
       const carrierInfo = getCarrierInfo(line, carrierId);
-      if (!startScenario()) {
+      if (!props.running) {
         break;
       }
       if (!carrierInfo) {
@@ -237,13 +239,11 @@ export function ScenarioPage(props: {
     return isSuccess;
   };
 
-  const [startScenario, setStartScenario] = createSignal<boolean>(false);
-
   createEffect(
     on(
-      () => startScenario(),
+      () => props.running,
       async () => {
-        if (startScenario()) {
+        if (props.running) {
           await runScenarioCommand(scenarioCommands);
         }
       },
@@ -263,7 +263,7 @@ export function ScenarioPage(props: {
           });
         } catch (e) {
           setCurrentRunningCommand(null);
-          setStartScenario(false);
+          props.onRunningChange(false);
           const errorMessage = toErrorMessage(e);
           if (errorMessage) {
             toaster.create({
@@ -275,7 +275,7 @@ export function ScenarioPage(props: {
         }
       } else if (command.case === "wait") {
         if (command.value.carrierId === 0) {
-          setStartScenario(false);
+          props.onRunningChange(false);
           toaster.create({
             title: "Scenario Error",
             description: "Carrier ID must be bigger then 0.",
@@ -289,7 +289,7 @@ export function ScenarioPage(props: {
             break;
           }
         } catch (e) {
-          setStartScenario(false);
+          props.onRunningChange(false);
           const errorMessage = toErrorMessage(e);
           if (errorMessage) {
             toaster.create({
@@ -302,11 +302,11 @@ export function ScenarioPage(props: {
         }
       }
       setCurrentRunningCommand(null);
-      if (!startScenario()) {
+      if (!props.running) {
         break;
       }
     }
-    if (startScenario()) {
+    if (props.running) {
       return await runScenarioCommand(scenarioCommands);
     }
     return;
@@ -344,7 +344,7 @@ export function ScenarioPage(props: {
       >
         <Button
           size="xs"
-          variant={!startScenario() ? "solid" : "outline"}
+          variant={!props.running ? "solid" : "outline"}
           onClick={() => {
             if (scenarioCommands.length <= 0) {
               toaster.create({
@@ -353,10 +353,10 @@ export function ScenarioPage(props: {
               });
               return;
             }
-            setStartScenario((prev) => !prev);
+            props.onRunningChange(!props.running);
           }}
         >
-          {!startScenario() ? "Start" : "Stop"}
+          {!props.running ? "Start" : "Stop"}
         </Button>
       </div>
 
@@ -382,9 +382,9 @@ export function ScenarioPage(props: {
                   command={scenarioCommand}
                   commandIndex={index()}
                   lineConfig={props.lineConfig}
-                  dragDisabled={startScenario()}
+                  dragDisabled={props.running}
                   isRunning={
-                    startScenario() && index() === currentRunningCommand()
+                    props.running && index() === currentRunningCommand()
                   }
                   isCommandDragging={isDragging() ? true : false}
                   dragPosition={dragPosition() ?? undefined}
@@ -448,7 +448,7 @@ export function ScenarioPage(props: {
         </Text>
         <ScriptList
           commandsList={[...mmcCommandField]}
-          dragDisabled={startScenario()}
+          dragDisabled={props.running}
           onDragStart={() => setIsDragging(scenarioCommands.length)}
           onDrag={(clientX, clientY) =>
             setDragPosition({
@@ -501,7 +501,7 @@ export function ScenarioPage(props: {
               (cmd) => Response_Line_Carrier_State_State[cmd],
             ),
           ]}
-          dragDisabled={startScenario()}
+          dragDisabled={props.running}
           onDragStart={() => setIsDragging(scenarioCommands.length)}
           onDrag={(clientX, clientY) =>
             setDragPosition({
