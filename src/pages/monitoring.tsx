@@ -56,14 +56,21 @@ function Monitoring() {
   );
 
   const commandServerHandler = new MmcCommandWebsocket();
+  // A socket rejects new requests while a command is running, so the emergency
+  // stop needs its own socket.
+  const emergencyStopHandler = new MmcCommandWebsocket();
   const monitoringServerHandler = new MonitoringWebsocket();
+
+  const disconnectAll = () =>
+    Promise.allSettled(
+      [monitoringServerHandler, commandServerHandler, emergencyStopHandler]
+        .filter((handler) => handler.isOpen())
+        .map((handler) => handler.disconnect()),
+    );
 
   onCleanup(async () => {
     if (lines.length > 0) {
-      await Promise.allSettled([
-        monitoringServerHandler.disconnect(),
-        commandServerHandler.disconnect(),
-      ]);
+      await disconnectAll();
       setSendingCmd(null);
       setConnectState(ConnectState.Disconnected);
     }
@@ -78,16 +85,7 @@ function Monitoring() {
             try {
               await getSystemInfo(lines.map((line) => line.id));
             } catch (e) {
-              if (monitoringServerHandler.isOpen()) {
-                try {
-                  await Promise.allSettled([
-                    monitoringServerHandler.disconnect(),
-                    commandServerHandler.disconnect(),
-                  ]);
-                } catch (err) {
-                  console.error(err);
-                }
-              }
+              await disconnectAll();
 
               if (lines.length > 0) {
                 setLines([]);
@@ -161,6 +159,7 @@ function Monitoring() {
   // Signals only for UI
   const [activeTab, setActiveTab] = createSignal<string>("Errors");
   const [showScenario, setShowScenario] = createSignal<boolean>(false);
+  const [scenarioRunning, setScenarioRunning] = createSignal<boolean>(false);
   const [workspaceSize, setWorkspaceSize] = createSignal<number>(60);
   // Server currently connected, shown in the toolbar.
   const [connectedServer, setConnectedServer] = createSignal<ServerInfo | null>(
@@ -170,6 +169,7 @@ function Monitoring() {
   createEffect(() => {
     if (connectState() === ConnectState.Disconnected) {
       setConnectedServer(null);
+      setScenarioRunning(false);
     }
   });
 
@@ -178,6 +178,7 @@ function Monitoring() {
     try {
       await monitoringServerHandler.connect(ip, port);
       await commandServerHandler.connect(ip, port);
+      await emergencyStopHandler.connect(ip, port);
       // Connect all clients to the server
 
       const serverResponse: LineConfig[] = (
@@ -202,6 +203,8 @@ function Monitoring() {
       setLines(serverResponse);
       setConnectState(ConnectState.Connected);
     } catch (error) {
+      // Some sockets may already be open.
+      await disconnectAll();
       if (error instanceof WebSocketError.ConnectError) {
         deleteIpHistory(ip, port);
       }
@@ -220,16 +223,14 @@ function Monitoring() {
   const cancelConnect = () => {
     monitoringServerHandler.cancelConnect();
     commandServerHandler.cancelConnect();
+    emergencyStopHandler.cancelConnect();
   };
 
   const disconnectServer = async () => {
     setSystems([]);
     setLines([]);
     try {
-      await Promise.allSettled([
-        monitoringServerHandler.disconnect(),
-        commandServerHandler.disconnect(),
-      ]);
+      await disconnectAll();
     } catch (e) {
       // Error on disconnect will be shown into log only.
       console.error(e);
@@ -330,6 +331,46 @@ function Monitoring() {
   const [topViewMode, setTopViewMode] = createSignal<boolean>(false);
   const [layout, setLayout] = createStore<Response_Track_Line[]>([]);
 
+  // The server reports this, so it is also right after a reconnect or when
+  // another client stopped the lines.
+  const isStopped = () =>
+    systems.some((system) =>
+      system.driverState.some((driver) => driver.stopped),
+    );
+  const [isStopping, setIsStopping] = createSignal<boolean>(false);
+
+  const emergencyStop = async () => {
+    // Must come first, so the scenario cannot send another command.
+    setScenarioRunning(false);
+    // The previous press is already sent and still being processed.
+    if (isStopping()) return;
+    setIsStopping(true);
+    try {
+      await emergencyStopHandler.emergencyStop(lines.map((line) => line.id));
+    } catch (e) {
+      toaster.create({
+        title: "Emergency Stop Failed",
+        description: toErrorMessage(e)?.description ?? String(e),
+        type: "error",
+      });
+    } finally {
+      setIsStopping(false);
+    }
+  };
+
+  // Not sent through `emergencyStopHandler`, which must stay free for stopping.
+  const resume = async () => {
+    try {
+      await commandServerHandler.resume(lines.map((line) => line.id));
+    } catch (e) {
+      toaster.create({
+        title: "Resume Failed",
+        description: toErrorMessage(e)?.description ?? String(e),
+        type: "error",
+      });
+    }
+  };
+
   return (
     <Show when={showConnectPage()}>
       <Show
@@ -363,6 +404,9 @@ function Monitoring() {
             connectedServer={connectedServer() ?? undefined}
             lines={lines}
             onDisconnectServer={disconnectServer}
+            isStopped={isStopped() && !isStopping()}
+            onEmergencyStop={emergencyStop}
+            onResume={resume}
           />
           <div style={{ flex: "1", "min-height": "0" }}>
             <Splitter.Root
@@ -618,6 +662,8 @@ function Monitoring() {
                     lineConfig={lines}
                     commandWebsocket={commandServerHandler}
                     carrierStates={carrierStates()}
+                    running={scenarioRunning()}
+                    onRunningChange={setScenarioRunning}
                   />
                 </div>
               </Splitter.Panel>

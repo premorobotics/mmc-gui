@@ -330,4 +330,28 @@ export class MmcCommandWebsocket {
     const payload = this._generateCommandRequest(commandPayload);
     return await this.runCommand(payload);
   }
+
+  async emergencyStop(lines: number[]): Promise<void> {
+    const commandPayload: CommandRequest = {
+      $typeName: "mmc.command.Request",
+      body: {
+        case: "stop",
+        value: { $typeName: "mmc.command.Request.Stop", lines: lines },
+      },
+    };
+    const payload = this._generateCommandRequest(commandPayload);
+    return await this.runCommand(payload);
+  }
+
+  async resume(lines: number[]): Promise<void> {
+    const commandPayload: CommandRequest = {
+      $typeName: "mmc.command.Request",
+      body: {
+        case: "resume",
+        value: { $typeName: "mmc.command.Request.Resume", lines: lines },
+      },
+    };
+    const payload = this._generateCommandRequest(commandPayload);
+    return await this.runCommand(payload);
+  }
 }
