@@ -3,9 +3,14 @@ import { Pose } from "~/proto/mmc/layout_pb";
 import { CARRIER_WIDTH_RATIO, FONT_SIZE } from "./constants";
 import { poseTransform } from "./geometry";
 import { px } from "./geometry";
+import {
+  Response_Line_Carrier_State,
+  Response_Line_Carrier_State_State,
+} from "~/proto/mmc/info_pb";
 
 export const Carrier = (carrierProps: {
   carrier: Response_Track_Carrier;
+  carrierStatus?: Response_Line_Carrier_State;
   carrierLength: number;
   pose: Pose;
   lineName: string;
@@ -13,6 +18,14 @@ export const Carrier = (carrierProps: {
 }) => {
   const length = () => carrierProps.carrierLength;
   const width = () => length() * CARRIER_WIDTH_RATIO;
+
+  const parseCarrierStatus = () => {
+    if (!carrierProps.carrierStatus) return "";
+    const status =
+      Response_Line_Carrier_State_State[carrierProps.carrierStatus.state];
+    const parseStatus = status.replace("CARRIER_STATE_", "");
+    return parseStatus.split("_");
+  };
 
   return (
     <g style={{ position: "relative", "z-index": "10" }}>
@@ -40,7 +53,19 @@ export const Carrier = (carrierProps: {
         font-weight="bold"
         fill="var(--colors-fg-default)"
       >
-        {carrierProps.carrier.id}
+        {`${carrierProps.carrier.id}`}
+      </text>
+      <text
+        x={carrierProps.pose.x}
+        y={carrierProps.pose.y + width()}
+        text-anchor="middle"
+        max-width={length()}
+        text-wrap="balance"
+        dominant-baseline="central"
+        font-size={`${px(FONT_SIZE, carrierProps.scale)}`}
+        fill="var(--colors-fg-default)"
+      >
+        {parseCarrierStatus()}
       </text>
     </g>
   );
