@@ -7,6 +7,7 @@ import {
   Response_Line_Carrier_State,
   Response_Line_Carrier_State_State,
 } from "~/proto/mmc/info_pb";
+import { For, Show } from "solid-js";
 
 export const Carrier = (carrierProps: {
   carrier: Response_Track_Carrier;
@@ -20,7 +21,7 @@ export const Carrier = (carrierProps: {
   const width = () => length() * CARRIER_WIDTH_RATIO;
 
   const parseCarrierStatus = () => {
-    if (!carrierProps.carrierStatus) return "";
+    if (!carrierProps.carrierStatus) return undefined;
     const status =
       Response_Line_Carrier_State_State[carrierProps.carrierStatus.state];
     const parseStatus = status.replace("CARRIER_STATE_", "");
@@ -55,18 +56,26 @@ export const Carrier = (carrierProps: {
       >
         {`${carrierProps.carrier.id}`}
       </text>
-      <text
-        x={carrierProps.pose.x}
-        y={carrierProps.pose.y + width()}
-        text-anchor="middle"
-        max-width={length()}
-        text-wrap="balance"
-        dominant-baseline="central"
-        font-size={`${px(FONT_SIZE, carrierProps.scale)}`}
-        fill="var(--colors-fg-default)"
-      >
-        {parseCarrierStatus()}
-      </text>
+      <Show when={parseCarrierStatus()}>
+        <text
+          x={carrierProps.pose.x}
+          y={carrierProps.pose.y + width()}
+          text-anchor="middle"
+          max-width={"1rem"}
+          text-wrap="balance"
+          dominant-baseline="central"
+          font-size={`${px(FONT_SIZE, carrierProps.scale)}`}
+          fill="var(--colors-fg-default)"
+        >
+          <For each={parseCarrierStatus()!}>
+            {(line, i) => (
+              <tspan x={carrierProps.pose.x} dy={i() === 0 ? 0 : "1.2em"}>
+                {line}
+              </tspan>
+            )}
+          </For>
+        </text>
+      </Show>
     </g>
   );
 };
