@@ -297,7 +297,7 @@ function App(props: RouteSectionProps) {
                     textAlign="center"
                     marginTop="0.5rem"
                   >
-                    <i>{`Copyright © 2024-${new Date().getFullYear()} PMF, Inc.`}</i>
+                    <i>{`Copyright © 2024-${new Date().getFullYear()} Premo Robotics, Inc.`}</i>
                   </Text>
                 </Popover.Content>
               </Popover.Positioner>
