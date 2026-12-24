@@ -455,4 +455,4 @@ cargo test
 
 ## License
 
-Copyright © 2024-present PMF, Inc.
+Copyright © 2024-present Premo Robotics, Inc. All rights reserved.
