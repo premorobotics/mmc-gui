@@ -127,13 +127,16 @@ scaled to fit the area. The top view is for watching only; switch back to Contro
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
 | Gray track         | A line with its name. The upper half shows the drivers (`D1`, `D2`, …) and the lower half the axis numbers.    |
 | Box with a number  | A carrier and its ID. Hover it to see the line it is on.                                                       |
+| Text below the box | The carrier state, e.g. `Move completed`, one word per line.                                                   |
+| Red box            | The carrier state is `OVERCURRENT` or `NONE`, or no state was received for the carrier.                        |
 | Orange axis        | The axis is waiting for a pull.                                                                                |
 | Red area           | A driver error (upper half) or an axis error (lower half). Hover it to see the error names.                    |
 | Faded, dashed line | A line carried by a shuttle whose carrier is not detected. Its position is an estimate on the shuttle's track. |
 
-- Driver and axis numbers are hidden when the drawing is too small to read them. Enlarge the area to show them.
+- Driver and axis numbers and carrier states are hidden when the drawing is too small to read them. Enlarge the area
+  to show them. A red box stays red even when its state is hidden.
 - The server must have a layout (`layout.json5`). **Without one, opening the top view closes the server connection.**
-- Motor active, hall sensors, carrier states and paused / stopped drivers are shown in Control Mode only.
+- Motor active, hall sensors and paused / stopped drivers are shown in Control Mode only.
 
 ### Errors tab
 
