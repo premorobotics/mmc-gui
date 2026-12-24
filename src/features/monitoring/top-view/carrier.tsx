@@ -8,6 +8,7 @@ import {
   Response_Line_Carrier_State_State,
 } from "~/proto/mmc/info_pb";
 import { For, Show } from "solid-js";
+import { MIN_STATUS_LENGTH } from "./constants";
 
 export const Carrier = (carrierProps: {
   carrier: Response_Track_Carrier;
@@ -27,6 +28,9 @@ export const Carrier = (carrierProps: {
     const parseStatus = status.replace("CARRIER_STATE_", "");
     return parseStatus.split("_");
   };
+
+  const showStatus = () =>
+    length() >= px(MIN_STATUS_LENGTH, carrierProps.scale);
 
   return (
     <g style={{ position: "relative", "z-index": "10" }}>
@@ -56,7 +60,7 @@ export const Carrier = (carrierProps: {
       >
         {`${carrierProps.carrier.id}`}
       </text>
-      <Show when={parseCarrierStatus()}>
+      <Show when={parseCarrierStatus() && showStatus()}>
         <text
           x={carrierProps.pose.x}
           y={carrierProps.pose.y + width()}
