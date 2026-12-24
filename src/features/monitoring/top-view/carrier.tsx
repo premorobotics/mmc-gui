@@ -21,12 +21,20 @@ export const Carrier = (carrierProps: {
   const length = () => carrierProps.carrierLength;
   const width = () => length() * CARRIER_WIDTH_RATIO;
 
-  const parseCarrierStatus = () => {
+  const statusText = () => {
     if (!carrierProps.carrierStatus) return undefined;
     const status =
       Response_Line_Carrier_State_State[carrierProps.carrierStatus.state];
     const parseStatus = status.replace("CARRIER_STATE_", "");
-    return parseStatus.split("_");
+    return parseStatus.split("_").map((line, i) =>
+      i === 0
+        ? Array.from(line)
+            .map((char, charIndex) =>
+              charIndex === 0 ? char : char.toLowerCase(),
+            )
+            .join("")
+        : line.toLowerCase(),
+    );
   };
 
   const showStatus = () =>
@@ -45,7 +53,7 @@ export const Carrier = (carrierProps: {
   return (
     <g style={{ position: "relative", "z-index": "10" }}>
       <title>
-        {`Carrier ${carrierProps.carrier.id} (${carrierProps.lineName} ${carrierProps.carrierStatus?.state})`}
+        {`Carrier ${carrierProps.carrier.id} (${carrierProps.lineName}) (${statusText()?.join(" ") ?? "No state"})`}
       </title>
       <rect
         transform={poseTransform(carrierProps.pose)}
@@ -70,13 +78,11 @@ export const Carrier = (carrierProps: {
       >
         {`${carrierProps.carrier.id}`}
       </text>
-      <Show when={parseCarrierStatus() && showStatus()}>
+      <Show when={statusText() && showStatus()}>
         <text
           x={carrierProps.pose.x}
           y={carrierProps.pose.y + width()}
           text-anchor="middle"
-          max-width={"1rem"}
-          text-wrap="balance"
           dominant-baseline="central"
           font-size={`${px(FONT_SIZE, carrierProps.scale)}`}
           fill="var(--colors-fg-default)"
@@ -85,7 +91,7 @@ export const Carrier = (carrierProps: {
           stroke-linejoin="round"
           paint-order="stroke"
         >
-          <For each={parseCarrierStatus()!}>
+          <For each={statusText()!}>
             {(line, i) => (
               <tspan x={carrierProps.pose.x} dy={i() === 0 ? 0 : "1.2em"}>
                 {line}
