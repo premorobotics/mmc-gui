@@ -35,7 +35,8 @@ export function ScenarioScriptBlock(
     dragPosition?: { clientX: number; clientY: number };
     onDragEnter?: () => void;
     onDragLeave?: () => void;
-    dragDisabled?: boolean;
+    /** Blocks reordering, deleting and changing the values. */
+    editDisabled?: boolean;
   },
 ) {
   const [, rest] = splitProps(props, [
@@ -50,6 +51,7 @@ export function ScenarioScriptBlock(
     "dragPosition",
     "onDragEnter",
     "onDragLeave",
+    "editDisabled",
   ]);
   //@ts-ignore This draggable is needed to use neo-drag.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -147,7 +149,7 @@ export function ScenarioScriptBlock(
           setDragStarted(false);
           props.onCommandDrag?.(null, null);
         },
-        disabled: props.dragDisabled,
+        disabled: props.editDisabled,
       }}
     >
       <Text>{(props.commandIndex + 1).toString()}</Text>
@@ -155,19 +157,21 @@ export function ScenarioScriptBlock(
         <MmcCommandBlock
           command={obj.value.command}
           lineConfig={props.lineConfig}
+          disabled={props.editDisabled}
         />
       ) : (
         <>
           <WaitCommandBlock
             waitCommand={obj}
             lineNameCollection={lineNamesCollection}
+            disabled={props.editDisabled}
           />
         </>
       )}
       <div
         style={{ flex: 1, display: "flex", "flex-direction": "row-reverse" }}
       >
-        <Show when={showDeleteButton()}>
+        <Show when={showDeleteButton() && !props.editDisabled}>
           <IconButton
             variant={"plain"}
             size="sm"

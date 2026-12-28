@@ -14,6 +14,7 @@ export function WaitCommandBlock(props: {
     label: string;
     value: string;
   }>;
+  disabled?: boolean;
 }) {
   const [obj, setObj] = createStore<WaitCommand>(props.waitCommand);
 
@@ -35,6 +36,7 @@ export function WaitCommandBlock(props: {
       </Text>
       <Text>{"Line"}</Text>
       <Select
+        disabled={props.disabled}
         style={{ width: "6rem" }}
         listCollection={props.lineNameCollection}
         value={obj.value.line.toString()}
@@ -44,6 +46,7 @@ export function WaitCommandBlock(props: {
       />
       <Text>{"Carrier"}</Text>
       <Input
+        disabled={props.disabled}
         width="2rem"
         value={obj.value.carrierId ?? ""}
         onChange={(e) => {
@@ -60,6 +63,7 @@ export function WaitCommandBlock(props: {
         {"Time-out"}
       </Text>
       <Input
+        disabled={props.disabled}
         opacity={obj.value.timeout ? "1" : "0.5"}
         width="2rem"
         value={obj.value.timeout ?? ""}

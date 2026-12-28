@@ -383,7 +383,7 @@ export function ScenarioPage(props: {
                   command={scenarioCommand}
                   commandIndex={index()}
                   lineConfig={props.lineConfig}
-                  dragDisabled={props.running}
+                  editDisabled={props.running}
                   isRunning={
                     props.running && index() === currentRunningCommand()
                   }
