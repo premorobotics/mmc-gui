@@ -6,8 +6,9 @@ import { Response_Track_Line } from "~/proto/mmc/layout_pb.ts";
 import { DEFAULT_CARRIER_LENGTH } from "./constants";
 import { shuttleOffset, trackWidth } from "./geometry";
 import { LineLabel } from "./line-label";
-import { Carrier } from "./carrier";
+import { Carrier, CarrierId } from "./carrier";
 import { TrackErrors } from "./track-errors";
+import { HallSensors } from "./hall-sensors";
 import { Track } from "./track";
 import { createAutoResize } from "./create-auto-resize";
 
@@ -49,6 +50,16 @@ export function TopView(props: TopViewProps) {
       (carrier) => carrier.id === carrierId,
     );
     return findCarrier ?? undefined;
+  };
+
+  /** Whether any axis under the carrier has its motor active. */
+  const isMotorActive = (lineId: number, carrierId: number) => {
+    const status = getCarrierStatus(lineId, carrierId);
+    if (!status) return false;
+    return (lineState(lineId)?.axisState ?? []).some(
+      ({ id, motorActive }) =>
+        motorActive && (id === status.axisMain || id === status.axisAuxiliary),
+    );
   };
 
   // A line carried by a shuttle is on top of the line the shuttle travels on.
@@ -126,6 +137,7 @@ export function TopView(props: TopViewProps) {
                         <Carrier
                           carrier={carrier}
                           carrierStatus={getCarrierStatus(line.id, carrier.id)}
+                          motorActive={isMotorActive(line.id, carrier.id)}
                           pose={pose()}
                           scale={view()?.scale}
                           carrierLength={carrierLength(line.id)}
@@ -138,7 +150,7 @@ export function TopView(props: TopViewProps) {
               </g>
             )}
           </For>
-          {/* Last, so that no line or carrier covers the errors and labels. */}
+          {/* Last, so that no line or carrier covers these marks. */}
           <For each={drawOrder()}>
             {(line) => (
               <Show when={line.pose}>
@@ -151,6 +163,28 @@ export function TopView(props: TopViewProps) {
                       state={lineState(line.id)}
                       lineDrivers={lineDrivers(line.id)}
                     />
+                    <Show when={line.shuttle?.detected !== false}>
+                      <HallSensors
+                        pose={pose()}
+                        axisLength={lineConfig(line.id)?.axisLength ?? 0}
+                        trackWidth={trackWidth(carrierLength(line.id))}
+                        axisState={lineState(line.id)?.axisState ?? []}
+                        scale={view()?.scale}
+                      />
+                    </Show>
+                    <For each={line.carriers}>
+                      {(carrier) => (
+                        <Show when={carrier.pose}>
+                          {(carrierPose) => (
+                            <CarrierId
+                              id={carrier.id}
+                              pose={carrierPose()}
+                              scale={view()?.scale}
+                            />
+                          )}
+                        </Show>
+                      )}
+                    </For>
                     <LineLabel
                       line={line}
                       pose={pose()}
