@@ -50,6 +50,7 @@ export type ServerInfo = {
 function Monitoring() {
   const [lines, setLines] = createStore<LineConfig[]>([]);
   const [systems, setSystems] = createStore<Line[]>([]);
+  const [statePollCount, setStatePollCount] = createSignal<number>(0);
 
   const [connectState, setConnectState] = createSignal<ConnectState>(
     ConnectState.Disconnected,
@@ -111,6 +112,7 @@ function Monitoring() {
   const getSystemInfo = async (lineIds: number[]): Promise<void> => {
     const systemInfo = await monitoringServerHandler.getSystemInfo(lineIds);
     setSystems(reconcile(systemInfo));
+    setStatePollCount((prev) => prev + 1);
     if (topViewMode()) {
       const layout = await monitoringServerHandler.getLayout(lineIds);
       setLayout(reconcile(layout));
@@ -662,6 +664,7 @@ function Monitoring() {
                     lineConfig={lines}
                     commandWebsocket={commandServerHandler}
                     carrierStates={carrierStates()}
+                    statePollCount={statePollCount()}
                     running={scenarioRunning()}
                     onRunningChange={setScenarioRunning}
                   />
