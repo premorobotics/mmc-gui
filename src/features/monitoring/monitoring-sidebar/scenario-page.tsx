@@ -210,33 +210,31 @@ export function ScenarioPage(props: {
     return findCarrier[0] ?? null;
   };
 
+  /**
+   * Resolves once the carrier reaches the state, or the scenario is stopped.
+   * Throws if that cannot happen, as the next command must not be sent then.
+   */
   const waitForCarrierState = async (
     commandValue: WaitCommand,
-  ): Promise<boolean> => {
+  ): Promise<void> => {
     const { line, carrierId, carrierState, timeout } = commandValue.value;
     const startTime = Date.now();
-    let isSuccess: boolean = false;
 
-    while (!isSuccess) {
+    while (true) {
       await new Promise((resolve) => setTimeout(resolve, 1));
+      if (!props.running) return;
+
       const carrierInfo = getCarrierInfo(line, carrierId);
-      if (!props.running) {
-        break;
-      }
       if (!carrierInfo) {
-        break;
+        throw new Error(`Carrier ${carrierId} is not on line ${line}.`);
       }
+      if (carrierInfo.state === carrierState) return;
       if (timeout && Date.now() - startTime >= timeout) {
-        break;
-      }
-      if (carrierInfo.state === carrierState) {
-        isSuccess = true;
-        break;
-      } else {
-        continue;
+        throw new Error(
+          `Carrier ${carrierId} on line ${line} did not reach the state within ${timeout} ms.`,
+        );
       }
     }
-    return isSuccess;
   };
 
   createEffect(
@@ -283,11 +281,7 @@ export function ScenarioPage(props: {
           break;
         }
         try {
-          const result = await waitForCarrierState(command);
-          if (!result) {
-            setCurrentRunningCommand(null);
-            break;
-          }
+          await waitForCarrierState(command);
         } catch (e) {
           props.onRunningChange(false);
           const errorMessage = toErrorMessage(e);
