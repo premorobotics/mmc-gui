@@ -196,13 +196,13 @@ Open it with **Scenario** in the toolbar. Hiding the panel keeps the sequence. B
 **Running**
 
 - **Start** runs the blocks from top to bottom, then starts again from the first block.
-- The running block is highlighted with a border, and the sequence cannot be edited while running.
-- A Wait block waits until the given carrier reaches the given state.
-- If a Wait block times out or its carrier is not on the line, the rest of the sequence is skipped and it starts
-  again from the first block.
+- The running block is highlighted with a border, and the blocks cannot be moved, deleted or changed while running.
+- A Wait block waits until the given carrier reaches the given state. It only looks at states requested from the server
+  after the previous block has finished.
 - **Stop** stops the scenario after the command currently running has finished. To stop the carriers immediately,
   use **Emergency stop** in the [toolbar](#toolbar).
-- If a command fails, or a Wait block has Carrier 0, the scenario stops with a **Scenario Error** toast.
+- The scenario stops with a **Scenario Error** toast if a command fails, a Wait block times out, its carrier is not on
+  the line, or it has Carrier 0.
 - Scenarios are not saved and are lost when you disconnect.
 - Scenario commands use the same Command socket as Control Mode. Sending a manual command while a scenario
   is running may fail with `Already sending command`.
