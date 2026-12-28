@@ -14,6 +14,7 @@ import { prettierLabel } from "~/utils/prettier-label";
 export function MmcCommandBlock(props: {
   command: CommandRequest;
   lineConfig: LineConfig[];
+  disabled?: boolean;
 }) {
   const [obj, setObj] = createStore<CommandRequest>(props.command);
   if (obj.body.value === undefined) return;
@@ -31,6 +32,7 @@ export function MmcCommandBlock(props: {
         <>
           <Text>{"Line"}</Text>
           <Select
+            disabled={props.disabled}
             style={{ width: "6rem" }}
             listCollection={lineNamesCollection}
             value={obj.body.value.line.toString()}
@@ -72,6 +74,7 @@ export function MmcCommandBlock(props: {
         <>
           <Text>{"Axis"}</Text>
           <Select
+            disabled={props.disabled}
             style={{ width: "4rem" }}
             listCollection={createListCollection({
               items: Array.from(
@@ -99,6 +102,7 @@ export function MmcCommandBlock(props: {
         <>
           <Text>{"Direction"}</Text>
           <Select
+            disabled={props.disabled}
             style={{ width: "10rem" }}
             listCollection={createListCollection({
               items: Object.keys(Request_Direction)
@@ -124,6 +128,7 @@ export function MmcCommandBlock(props: {
         <>
           <Text>{"Carrier"}</Text>
           <Input
+            disabled={props.disabled}
             width={"5rem"}
             value={obj.body.value.carrier.toString()}
             onChange={(e) => {
@@ -144,6 +149,7 @@ export function MmcCommandBlock(props: {
           <>
             <Text>{"Target"}</Text>
             <Select
+              disabled={props.disabled}
               style={{ width: "8rem" }}
               value={obj.body.value.target.case}
               onValueChange={(value) => {
@@ -166,6 +172,7 @@ export function MmcCommandBlock(props: {
             />
             <Text>{"Value"}</Text>
             <Input
+              disabled={props.disabled}
               width={"5rem"}
               value={obj.body.value.target.value.toString()}
               onChange={(e) => {
@@ -186,6 +193,7 @@ export function MmcCommandBlock(props: {
         <>
           <Text> Axis </Text>
           <Select
+            disabled={props.disabled}
             style={{ width: "4rem" }}
             listCollection={createListCollection({
               items: Array.from(

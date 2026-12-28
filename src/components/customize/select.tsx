@@ -7,12 +7,14 @@ export function Select(props: {
   listCollection: ListCollection<{ label: string; value: string }>;
   style?: JSX.CSSProperties;
   value?: string;
+  disabled?: boolean;
   onValueChange?: (value: string) => void;
 }) {
   return (
     <ParkUiSelect.Root
       style={props.style}
       collection={props.listCollection}
+      disabled={props.disabled}
       value={[props.value ?? ""]}
       onValueChange={(e) => {
         props.onValueChange?.(e.value.toString());
