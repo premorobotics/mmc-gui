@@ -51,6 +51,8 @@ export function ScenarioPage(props: {
   commandWebsocket: MmcCommandWebsocket;
   lineConfig: LineConfig[];
   carrierStates: CarrierState[];
+  /** How many times `carrierStates` was updated from the server. */
+  statePollCount: number;
   running: boolean;
   onRunningChange: (running: boolean) => void;
 }) {
@@ -219,16 +221,21 @@ export function ScenarioPage(props: {
   ): Promise<void> => {
     const { line, carrierId, carrierState, timeout } = commandValue.value;
     const startTime = Date.now();
+    // The next poll may have been requested before the previous command
+    // completed. Only the one after it is sure to have a state newer than that.
+    const freshPollCount = props.statePollCount + 2;
 
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 1));
       if (!props.running) return;
 
-      const carrierInfo = getCarrierInfo(line, carrierId);
-      if (!carrierInfo) {
-        throw new Error(`Carrier ${carrierId} is not on line ${line}.`);
+      if (props.statePollCount >= freshPollCount) {
+        const carrierInfo = getCarrierInfo(line, carrierId);
+        if (!carrierInfo) {
+          throw new Error(`Carrier ${carrierId} is not on line ${line}.`);
+        }
+        if (carrierInfo.state === carrierState) return;
       }
-      if (carrierInfo.state === carrierState) return;
       if (timeout && Date.now() - startTime >= timeout) {
         throw new Error(
           `Carrier ${carrierId} on line ${line} did not reach the state within ${timeout} ms.`,
