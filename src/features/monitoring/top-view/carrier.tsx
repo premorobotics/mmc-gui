@@ -13,6 +13,8 @@ import { MIN_STATUS_LENGTH } from "./constants";
 export const Carrier = (carrierProps: {
   carrier: Response_Track_Carrier;
   carrierStatus?: Response_Line_Carrier_State;
+  /** Whether an axis under the carrier is currently controlling it. */
+  motorActive: boolean;
   carrierLength: number;
   pose: Pose;
   lineName: string;
@@ -50,6 +52,13 @@ export const Carrier = (carrierProps: {
     );
   };
 
+  const colors = () => {
+    if (hasError()) return { fill: "red-6", stroke: "red-9" };
+    // Lighter than the others, so that active hall sensors stand out on it
+    if (carrierProps.motorActive) return { fill: "green-4", stroke: "green-9" };
+    return { fill: "accent-6", stroke: "accent-9" };
+  };
+
   return (
     <g style={{ position: "relative", "z-index": "10" }}>
       <title>
@@ -62,22 +71,11 @@ export const Carrier = (carrierProps: {
         width={length()}
         height={width()}
         rx={px(2, carrierProps.scale)}
-        fill={hasError() ? "var(--colors-red-6)" : "var(--colors-accent-6)"}
-        stroke={hasError() ? "var(--colors-red-9)" : "var(--colors-accent-9)"}
+        fill={`var(--colors-${colors().fill})`}
+        stroke={`var(--colors-${colors().stroke})`}
         stroke-width="1.5"
         vector-effect="non-scaling-stroke"
       />
-      <text
-        x={carrierProps.pose.x}
-        y={carrierProps.pose.y}
-        text-anchor="middle"
-        dominant-baseline="central"
-        font-size={`${px(FONT_SIZE, carrierProps.scale)}`}
-        font-weight="bold"
-        fill="var(--colors-fg-default)"
-      >
-        {`${carrierProps.carrier.id}`}
-      </text>
       <Show when={statusText() && showStatus()}>
         <text
           x={carrierProps.pose.x}
@@ -103,3 +101,28 @@ export const Carrier = (carrierProps: {
     </g>
   );
 };
+
+/** Separate from the carrier, to be drawn above the hall sensors. */
+export const CarrierId = (idProps: {
+  id: number;
+  pose: Pose;
+  scale?: number;
+}) => (
+  <text
+    x={idProps.pose.x}
+    y={idProps.pose.y}
+    text-anchor="middle"
+    dominant-baseline="central"
+    font-size={`${px(FONT_SIZE, idProps.scale)}`}
+    font-weight="bold"
+    fill="var(--colors-fg-default)"
+    // Outline to stay readable on top of a hall sensor
+    stroke="var(--colors-gray-1)"
+    stroke-width={px(4, idProps.scale)}
+    stroke-linejoin="round"
+    paint-order="stroke"
+    pointer-events="none"
+  >
+    {idProps.id}
+  </text>
+);
