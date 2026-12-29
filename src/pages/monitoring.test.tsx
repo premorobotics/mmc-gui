@@ -3,12 +3,14 @@ import { render } from "solid-js/web";
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { RequestSchema, ResponseSchema } from "~/proto/mmc_pb";
 import { Response_Command_Status } from "~/proto/mmc/info_pb";
-import { monitoringInputs } from "~/stores/monitoring";
+import { errorLog, monitoringInputs } from "~/stores/monitoring";
 import type { ScenarioState } from "~/features/monitoring/monitoring-sidebar/scenario-page.tsx";
 import Monitoring from "./monitoring";
 
 const server = vi.hoisted(() => ({
   stopped: false,
+  overcurrent: false,
+  down: false,
   // Commands received, in order.
   commands: [] as string[],
 }));
@@ -36,11 +38,11 @@ vi.mock("~/features/monitoring/websocket/monitoring-websocket.ts", () => ({
     ];
     getSystemInfo = async () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
-      if (!this.open) throw new Error("closed");
+      if (!this.open || server.down) throw new Error("closed");
       return [1, 2].map((id) => ({
         id,
         axisState: [],
-        axisErrors: [],
+        axisErrors: [{ id: 3, overcurrent: id === 2 && server.overcurrent }],
         driverState: [{ id: 1, stopped: server.stopped }],
         driverErrors: [],
         carrierState: [],
@@ -185,6 +187,8 @@ let dispose: () => void;
 
 beforeEach(async () => {
   server.stopped = false;
+  server.overcurrent = false;
+  server.down = false;
   server.commands = [];
   vi.stubGlobal("WebSocket", FakeWebSocket);
   // jsdom has no ResizeObserver, and the splitter needs it.
@@ -257,4 +261,25 @@ test("resumes only after a confirmation", async () => {
   await click("Resume all lines");
   await vi.waitFor(() => expect(count("resume")).toBe(1));
   await vi.waitFor(() => expect(button("Resume")).toBeUndefined());
+});
+
+test("logs errors while connected and when the connection is lost", async () => {
+  server.overcurrent = true;
+  await vi.waitFor(() => expect(errorLog()).toHaveLength(1));
+  expect(errorLog()[0].location).toBe("line2 · Axis 3");
+
+  server.overcurrent = false;
+  await vi.waitFor(() => expect(errorLog()[0].clearedAt).toBeDefined());
+
+  server.overcurrent = true;
+  await vi.waitFor(() => expect(errorLog()).toHaveLength(2));
+  server.down = true;
+  await vi.waitFor(() => expect(errorLog()[0].disconnected).toBe(true));
+  expect(errorLog()[0].clearedAt).toBeUndefined();
+  expect(errorLog()[0].occurredBeforeConnection).toBeUndefined();
+
+  server.down = false;
+  await click("Connect");
+  await vi.waitFor(() => expect(errorLog()).toHaveLength(3));
+  expect(errorLog()[0].occurredBeforeConnection).toBe(true);
 });
