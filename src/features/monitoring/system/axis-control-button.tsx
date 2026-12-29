@@ -314,12 +314,12 @@ export function AxisControlButton(props: AxisControlProps & IconButtonProps) {
                 style={{
                   "grid-row": 1,
                   "grid-column": 2,
-                  width: "4rem",
+                  "justify-self": "end",
                 }}
                 size="xs"
                 fontWeight={"medium"}
                 height="1.5rem"
-                marginLeft="0.5rem"
+                paddingX="0.5rem"
                 variant={props.hasCarrier ? "outline" : "solid"}
                 onClick={() => {
                   if (props.hasCarrier) {

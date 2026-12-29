@@ -255,7 +255,8 @@ export function LineControlButton(props: LineControlProps & IconButtonProps) {
           <div
             style={{
               display: "grid",
-              "grid-template-columns": "4rem 4rem 4rem",
+              "grid-template-columns": "auto auto",
+              "justify-content": "end",
               "column-gap": "0.5rem",
               "grid-template-rows": "2rem",
               "padding-top": "0.5rem",
@@ -267,7 +268,7 @@ export function LineControlButton(props: LineControlProps & IconButtonProps) {
             <Button
               size="xs"
               fontWeight={"medium"}
-              style={{ "grid-row": 1, "grid-column": 2 }}
+              style={{ "grid-row": 1, "grid-column": 1 }}
               height="1.5rem"
               onClick={() => {
                 const commandProps: LineCommandParameters = {
@@ -303,7 +304,7 @@ export function LineControlButton(props: LineControlProps & IconButtonProps) {
             <Button
               size="xs"
               fontWeight={"medium"}
-              style={{ "grid-row": 1, "grid-column": 3 }}
+              style={{ "grid-row": 1, "grid-column": 2 }}
               height="1.5rem"
               onClick={() => {
                 const commandProps: LineCommandParameters = {
