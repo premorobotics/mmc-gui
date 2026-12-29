@@ -28,3 +28,8 @@ export const MIN_STATUS_LENGTH = 50;
  * the carrier ID covers the sensors under the carrier.
  */
 export const MIN_HALL_SENSOR_WIDTH = 3;
+
+/** Closest zoom, in screen pixels per millimeter. */
+export const MAX_SCALE = 5;
+/** Zoom per pixel of wheel movement. A mouse wheel step is about 100 pixels. */
+export const WHEEL_ZOOM_SPEED = 0.002;
