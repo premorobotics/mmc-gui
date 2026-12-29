@@ -5,9 +5,9 @@ import { css } from "styled-system/css/css";
 import { Show } from "solid-js/web";
 import * as Tabs from "~/components/ui/tabs.tsx";
 import {
-  StatusPage,
-  StatusPageProps,
-} from "./monitoring-sidebar/status-page.tsx";
+  ErrorLogTable,
+  ErrorLogTableProps,
+} from "./error-log/error-log-table.tsx";
 import CarrierPage, {
   CarrierPageProps,
 } from "./monitoring-sidebar/carrier-page.tsx";
@@ -23,7 +23,7 @@ export type MonitoringBottomTabProps = {
     count?: () => number;
     countColor?: string;
   }[];
-} & StatusPageProps &
+} & ErrorLogTableProps &
   CarrierPageProps;
 
 export function MonitoringBottomTab(props: MonitoringBottomTabProps) {
@@ -107,10 +107,10 @@ export function MonitoringBottomTab(props: MonitoringBottomTabProps) {
         style={{
           width: "100%",
           height: "100%",
-          padding: "0.5rem 1rem 0rem 1rem ",
+          padding: "0",
         }}
       >
-        <StatusPage systemErrors={props.systemErrors} />
+        <ErrorLogTable errorLog={props.errorLog} />
       </Tabs.Content>
       <Tabs.Content
         value="Carriers"
