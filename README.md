@@ -121,7 +121,8 @@ While a command is being sent, its button shows a spinner, and Push / Pull on ot
 ### Top view
 
 Draws the lines and carriers as seen from above, at the position and angle given by the server. The drawing is
-scaled to fit the area. The top view is for watching only; switch back to Control Mode to send commands.
+scaled to fit the area. Scroll to zoom in and out at the pointer, and drag to move the zoomed drawing. Zooming all
+the way out fits the whole drawing again. The top view is for watching only; switch back to Control Mode to send commands.
 
 | Drawing            | Meaning                                                                                                        |
 | ------------------ | -------------------------------------------------------------------------------------------------------------- |
@@ -136,7 +137,7 @@ scaled to fit the area. The top view is for watching only; switch back to Contro
 | Faded, dashed line | A line carried by a shuttle whose carrier is not detected. Its position is an estimate on the shuttle's track. |
 
 - Driver and axis numbers, carrier states and hall sensors are hidden when the drawing is too small to read them.
-  Enlarge the area to show them. A red box stays red even when its state is hidden.
+  Zoom in or enlarge the area to show them. A red box stays red even when its state is hidden.
 - The server must have a layout (`layout.json5`). **Without one, opening the top view closes the server connection.**
 - The hall sensor bars only tell the side of the axis (back or front), not the real sensor position.
   They are hidden on a line whose shuttle carrier is not detected.
