@@ -1,5 +1,10 @@
 import { Pose, Response_Track_Line } from "~/proto/mmc/layout_pb";
-import { TRACK_WIDTH_RATIO, TRACK_FONT_SIZE, VIEW_PADDING } from "./constants";
+import {
+  MAX_SCALE,
+  TRACK_WIDTH_RATIO,
+  TRACK_FONT_SIZE,
+  VIEW_PADDING,
+} from "./constants";
 
 export type Bounds = { minX: number; minY: number; maxX: number; maxY: number };
 export type Size = { width: number; height: number };
@@ -97,19 +102,67 @@ export const bounds = (
   return next;
 };
 
+/** Part of the drawing on screen, in millimeters. */
+export type View = {
+  /** Screen pixels per millimeter */
+  scale: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
 /**
- * Scale (screen pixels per millimeter) and SVG viewBox that fit `box` centered
- * in a container of `size`, keeping `VIEW_PADDING` pixels around it.
+ * View that fits `box` centered in a container of `size`, keeping
+ * `VIEW_PADDING` pixels around it.
  */
-export const fitViewBox = (box: Bounds, size: Size) => {
-  const { width, height } = size;
+export const fitView = (box: Bounds, size: Size): View => {
   const scale = Math.min(
-    Math.max(width - VIEW_PADDING * 2, 1) / (box.maxX - box.minX),
-    Math.max(height - VIEW_PADDING * 2, 1) / (box.maxY - box.minY),
+    Math.max(size.width - VIEW_PADDING * 2, 1) / (box.maxX - box.minX),
+    Math.max(size.height - VIEW_PADDING * 2, 1) / (box.maxY - box.minY),
   );
-  const viewWidth = width / scale;
-  const viewHeight = height / scale;
-  const x = (box.minX + box.maxX - viewWidth) / 2;
-  const y = (box.minY + box.maxY - viewHeight) / 2;
-  return { scale, viewBox: `${x} ${y} ${viewWidth} ${viewHeight}` };
+  const width = size.width / scale;
+  const height = size.height / scale;
+  return {
+    scale,
+    x: (box.minX + box.maxX - width) / 2,
+    y: (box.minY + box.maxY - height) / 2,
+    width,
+    height,
+  };
+};
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(Math.max(value, min), max);
+
+export type Zoom = { scale: number; centerX: number; centerY: number };
+
+/** View for `zoom`, never showing more than `fit` nor leaving its area. */
+export const zoomView = (fit: View, zoom: Zoom): View => {
+  const scale = clamp(zoom.scale, fit.scale, Math.max(MAX_SCALE, fit.scale));
+  const width = (fit.width * fit.scale) / scale;
+  const height = (fit.height * fit.scale) / scale;
+  return {
+    scale,
+    x: clamp(zoom.centerX - width / 2, fit.x, fit.x + fit.width - width),
+    y: clamp(zoom.centerY - height / 2, fit.y, fit.y + fit.height - height),
+    width,
+    height,
+  };
+};
+
+/** Zoom that keeps the point at `pointer` (screen pixels) in place. */
+export const zoomAt = (
+  view: View,
+  pointer: { x: number; y: number },
+  scale: number,
+): Zoom => {
+  const pointX = view.x + pointer.x / view.scale;
+  const pointY = view.y + pointer.y / view.scale;
+  const ratio = view.scale / scale;
+  return {
+    scale,
+    centerX: pointX + (view.x + view.width / 2 - pointX) * ratio,
+    centerY: pointY + (view.y + view.height / 2 - pointY) * ratio,
+  };
 };
