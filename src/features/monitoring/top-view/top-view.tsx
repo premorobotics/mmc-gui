@@ -11,6 +11,7 @@ import { TrackErrors } from "./track-errors";
 import { HallSensors } from "./hall-sensors";
 import { Track } from "./track";
 import { createAutoResize } from "./create-auto-resize";
+import { createZoom } from "./create-zoom";
 
 export type TopViewProps = {
   layout: Response_Track_Line[];
@@ -71,11 +72,16 @@ export function TopView(props: TopViewProps) {
   const carrierLength = (lineId: number) =>
     lineConfig(lineId)?.carrierLength || DEFAULT_CARRIER_LENGTH;
 
-  const { view } = createAutoResize(
+  const { fittedView } = createAutoResize(
     () => container,
     props.layout,
     carrierLength,
   );
+  const { view, cursor, handlers } = createZoom(fittedView);
+  const viewBox = () => {
+    const { x, y, width, height } = view()!;
+    return `${x} ${y} ${width} ${height}`;
+  };
 
   const shuttleTransform = (line: Response_Track_Line) => {
     const { x, y } = shuttleOffset(line, props.layout);
@@ -90,6 +96,10 @@ export function TopView(props: TopViewProps) {
         width: "100%",
         height: "100%",
         overflow: "hidden",
+        // Dragging must not select the text. WebKit, which Tauri uses on Linux
+        // and macOS, only knows the prefixed name.
+        "user-select": "none",
+        "-webkit-user-select": "none",
       }}
     >
       <Show
@@ -103,12 +113,15 @@ export function TopView(props: TopViewProps) {
         <svg
           role="img"
           aria-label="Top view of lines and carriers"
-          viewBox={view()!.viewBox}
+          viewBox={viewBox()}
+          {...handlers}
           style={{
             position: "absolute",
             inset: "0",
             width: "100%",
             height: "100%",
+            cursor: cursor(),
+            "touch-action": "none",
           }}
         >
           <For each={drawOrder()}>
