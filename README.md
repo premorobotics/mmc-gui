@@ -199,8 +199,9 @@ Open it with **Scenario** in the toolbar. Hiding the panel keeps the sequence. B
 - The running block is highlighted with a border, and the blocks cannot be moved, deleted or changed while running.
 - A Wait block waits until the given carrier reaches the given state. It only looks at states requested from the server
   after the previous block has finished.
-- **Stop** stops the scenario after the command currently running has finished. To stop the carriers immediately,
-  use **Emergency stop** in the [toolbar](#toolbar).
+- **Stop** stops the scenario after the command currently running has finished. Until then the button shows
+  **Stopping...** and the scenario cannot be started again. To stop the carriers
+  immediately, use **Emergency stop** in the [toolbar](#toolbar).
 - The scenario stops with a **Scenario Error** toast if a command fails, a Wait block times out, its carrier is not on
   the line, or it has Carrier 0.
 - Scenarios are not saved and are lost when you disconnect.
