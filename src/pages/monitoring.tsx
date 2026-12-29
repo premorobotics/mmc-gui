@@ -3,9 +3,13 @@ import * as Splitter from "../components/ui/splitter.tsx";
 import { css } from "styled-system/css/css";
 import { Show } from "solid-js/web";
 import {
+  errorLog,
+  errorLogServer,
   ipHistory,
   monitoringInputs,
   setDetectedServer,
+  setErrorLog,
+  setErrorLogServer,
   setIpHistory,
 } from "~/stores/monitoring.ts";
 import { createStore } from "solid-js/store";
@@ -15,11 +19,12 @@ import {
   ConnectPage,
 } from "../features/monitoring/monitoring-sidebar/connect-page.tsx";
 import { SendingCommand } from "../features/monitoring/system/system.tsx";
+import { Response_Line } from "~/proto/mmc/info_pb.ts";
 import {
-  Response_Line,
-  Response_Line_Axis_Error,
-  Response_Line_Driver_Error,
-} from "~/proto/mmc/info_pb.ts";
+  disconnectErrorLog,
+  findActiveErrors,
+  updateErrorLog,
+} from "~/features/monitoring/error-log/error-log.ts";
 import { reconcile } from "solid-js/store";
 import { CarrierState } from "../features/monitoring/monitoring-sidebar/carrier-page.tsx";
 import { load } from "@tauri-apps/plugin-store";
@@ -75,6 +80,7 @@ function Monitoring() {
   onCleanup(async () => {
     if (lines.length > 0) {
       await disconnectAll();
+      setErrorLog(disconnectErrorLog);
       setSendingCmd(null);
       setConnectState(ConnectState.Disconnected);
     }
@@ -112,9 +118,20 @@ function Monitoring() {
     ),
   );
 
+  // Errors of the first poll were there before the connection.
+  let isFirstPoll = true;
+
   const getSystemInfo = async (lineIds: number[]): Promise<void> => {
     const systemInfo = await monitoringServerHandler.getSystemInfo(lineIds);
     setSystems(reconcile(systemInfo));
+    // No lines are left when the user disconnected during the request.
+    if (lines.length > 0) {
+      const activeErrors = findActiveErrors(lines, systemInfo);
+      setErrorLog((log) =>
+        updateErrorLog(log, activeErrors, Date.now(), isFirstPoll),
+      );
+      isFirstPoll = false;
+    }
     setStatePollCount((prev) => prev + 1);
     if (topViewMode()) {
       const layout = await monitoringServerHandler.getLayout(lineIds);
@@ -178,6 +195,7 @@ function Monitoring() {
   createEffect(() => {
     if (connectState() === ConnectState.Disconnected) {
       setConnectedServer(null);
+      setErrorLog(disconnectErrorLog);
       stopScenario();
     }
   });
@@ -207,8 +225,15 @@ function Monitoring() {
       });
       const serverName = await addIpHistory(ip, port);
       setConnectedServer({ name: serverName, ip, port });
+      // Line names can be the same on another server, so do not mix the logs.
+      const address = `${ip}:${port}`;
+      if (errorLogServer() !== address) {
+        setErrorLog([]);
+        setErrorLogServer(address);
+      }
       // Do not draw the layout of the previous server
       setLayout([]);
+      isFirstPoll = true;
       setLines(serverResponse);
       setConnectState(ConnectState.Connected);
     } catch (error) {
@@ -247,21 +272,6 @@ function Monitoring() {
     setConnectState(ConnectState.Disconnected);
   };
 
-  // Data for Status Page
-  const systemErrors = (): {
-    lineName: string;
-    axisErrors: Response_Line_Axis_Error[];
-    driverErrors: Response_Line_Driver_Error[];
-  }[] => {
-    return systems.map((system, i) => {
-      return {
-        lineName: lines.length > 0 ? lines[i].name : "",
-        axisErrors: system.axisErrors ? system.axisErrors : [],
-        driverErrors: system.driverErrors ? system.driverErrors : [],
-      };
-    });
-  };
-
   const carrierStates = (): CarrierState[] => {
     if (lines.length !== systems.length) return [];
     return systems.map((system, i) => {
@@ -272,21 +282,11 @@ function Monitoring() {
     });
   };
 
-  const countTrue = (errors: object[]): number =>
-    errors
-      .map(
-        (error) =>
-          Object.values(error).filter((value) => value === true).length,
-      )
-      .reduce((a, b) => a + b, 0);
-
   const errorCount = (): number =>
-    systemErrors()
-      .map(
-        (system) =>
-          countTrue(system.axisErrors) + countTrue(system.driverErrors),
-      )
-      .reduce((a, b) => a + b, 0);
+    findActiveErrors(lines, systems).reduce(
+      (count, { names }) => count + names.length,
+      0,
+    );
 
   const carrierCount = (): number =>
     carrierStates()
@@ -598,7 +598,7 @@ function Monitoring() {
                   activeTab={activeTab()}
                   onTabChange={setActiveTab}
                   tabTriggerMeta={tabTriggerMeta}
-                  systemErrors={systemErrors()}
+                  errorLog={errorLog()}
                   carrierStates={carrierStates()}
                   onCarrierMove={async (
                     line,

@@ -27,7 +27,7 @@ export type MonitoringWorkspaceProps = Pick<
     | "activeTab"
     | "onTabChange"
     | "tabTriggerMeta"
-    | "systemErrors"
+    | "errorLog"
     | "carrierStates"
     | "onCarrierMove"
   > &
@@ -121,7 +121,7 @@ export function MonitoringWorkspace(props: MonitoringWorkspaceProps) {
           tabTriggerMeta={props.tabTriggerMeta}
           showBottomBar={showBottomBar()}
           setShowBottomBar={setShowBottomBar}
-          systemErrors={props.systemErrors}
+          errorLog={props.errorLog}
           carrierStates={props.carrierStates}
           sendingCommand={props.sendingCommand}
           onCarrierMove={props.onCarrierMove}
