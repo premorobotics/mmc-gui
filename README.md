@@ -145,10 +145,23 @@ scaled to fit the area. The top view is for watching only; switch back to Contro
 
 ### Errors tab
 
-- A two-column **Location / Error** table lists the current errors. The tab shows the number of errors.
-  - Location has the form `<line> · Driver N` or `<line> · Axis N`.
-  - Error lists the names of the error fields that are true (e.g. `overcurrent`).
-- `No errors. All drivers and axes are OK.` is shown when there are none.
+- A log of current and past errors. Active errors are at the top, then the newest first.
+  The tab shows the number of errors that are active now.
+
+  | Column       | Description                                                                                                 |
+  | ------------ | ----------------------------------------------------------------------------------------------------------- |
+  | **Occurred** | When the first error of the driver or axis appeared, or `Error occurred before connecting to server`.       |
+  | **Cleared**  | When all errors of the driver or axis were gone. `Active` until then.                                       |
+  | **Location** | `<line name> · Driver N` or `<line name> · Axis N`.                                                         |
+  | **Error**    | Names of all error fields that were true between Occurred and Cleared (e.g. `undervoltage, commErrorPrev`). |
+
+- Times are when the GUI saw the change, not when it happened on the driver. An error that comes and goes between
+  two polls is missed.
+- Errors that are already there when the GUI connects have no time. A new error on the same driver or axis gets its own
+  row with a time.
+- When the connection is lost, active rows show `Disconnected` instead of a cleared time. An error that is still there
+  after reconnecting gets a new row, without a time.
+- The latest 500 rows are kept in memory. They are lost when the app is closed or another server is connected.
 - To clear errors, use **Clear Error** in the line menu of Control Mode.
 
 ### Carriers tab
@@ -365,7 +378,8 @@ mmc-gui/
 │   │   └── log-viewer.tsx      # Log Viewer page
 │   ├── features/
 │   │   ├── monitoring/
-│   │   │   ├── monitoring-sidebar/  # Connect page, Errors and Carriers tabs, Scenario panel
+│   │   │   ├── error-log/           # Errors tab: error log and its table
+│   │   │   ├── monitoring-sidebar/  # Connect page, Carriers tab, Scenario panel
 │   │   │   ├── system/              # Control Mode: line/axis/driver view and control buttons
 │   │   │   ├── top-view/            # Top view: SVG drawing of lines, carriers and errors
 │   │   │   └── websocket/           # WebSocket manager, Protobuf encoding, command/monitoring clients
