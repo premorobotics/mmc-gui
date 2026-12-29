@@ -4,6 +4,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { RequestSchema, ResponseSchema } from "~/proto/mmc_pb";
 import { Response_Command_Status } from "~/proto/mmc/info_pb";
 import { monitoringInputs } from "~/stores/monitoring";
+import type { ScenarioState } from "~/features/monitoring/monitoring-sidebar/scenario-page.tsx";
 import Monitoring from "./monitoring";
 
 const server = vi.hoisted(() => ({
@@ -81,11 +82,11 @@ vi.mock("~/features/monitoring/monitoring-workspace.tsx", () => ({
 }));
 vi.mock("~/features/monitoring/monitoring-sidebar/scenario-page.tsx", () => ({
   ScenarioPage: (props: {
-    running: boolean;
-    onRunningChange: (running: boolean) => void;
+    scenarioState: ScenarioState;
+    onScenarioStateChange: (state: ScenarioState) => void;
   }) => (
-    <button onClick={() => props.onRunningChange(true)}>
-      {props.running ? "Scenario running" : "Start scenario"}
+    <button onClick={() => props.onScenarioStateChange("running")}>
+      {`Scenario ${props.scenarioState}`}
     </button>
   ),
 }));
@@ -222,14 +223,20 @@ test("sends the emergency stop while another command is running", async () => {
 });
 
 test("stops the scenario even when sending the stop fails", async () => {
-  await click("Start scenario");
+  await click("Scenario stopped");
   expect(button("Scenario running")).toBeDefined();
   vi.spyOn(FakeWebSocket.prototype, "send").mockImplementationOnce(() => {
     throw new Error("send failed");
   });
 
   await click("Emergency stop");
-  expect(button("Start scenario")).toBeDefined();
+  expect(button("Scenario stopping")).toBeDefined();
+});
+
+test("can still start a scenario after an emergency stop without one", async () => {
+  await click("Emergency stop");
+  await vi.waitFor(() => expect(count("stop")).toBe(1));
+  expect(button("Scenario stopped")).toBeDefined();
 });
 
 test("never resumes when the emergency stop is pressed repeatedly", async () => {
