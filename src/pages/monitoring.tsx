@@ -29,7 +29,10 @@ import { MonitoringWebsocket } from "~/features/monitoring/websocket/monitoring-
 import { MmcCommandWebsocket } from "~/features/monitoring/websocket/mmc-command-websocket.ts";
 import { Response_TrackConfig_Line } from "~/proto/mmc/core_pb.ts";
 import { WebSocketError } from "~/features/monitoring/websocket/websocket-manager.ts";
-import { ScenarioPage } from "~/features/monitoring/monitoring-sidebar/scenario-page.tsx";
+import {
+  ScenarioPage,
+  type ScenarioState,
+} from "~/features/monitoring/monitoring-sidebar/scenario-page.tsx";
 import { MonitoringWorkspace } from "~/features/monitoring/monitoring-workspace.tsx";
 import { MonitoringToolBar } from "~/features/monitoring/monitoring-tool-bar.tsx";
 import { Response_Track_Line } from "~/proto/mmc/layout_pb.ts";
@@ -161,7 +164,11 @@ function Monitoring() {
   // Signals only for UI
   const [activeTab, setActiveTab] = createSignal<string>("Errors");
   const [showScenario, setShowScenario] = createSignal<boolean>(false);
-  const [scenarioRunning, setScenarioRunning] = createSignal<boolean>(false);
+  const [scenarioState, setScenarioState] =
+    createSignal<ScenarioState>("stopped");
+  // Only a running scenario can leave `stopping`, so others must not enter it.
+  const stopScenario = () =>
+    setScenarioState((state) => (state === "running" ? "stopping" : state));
   const [workspaceSize, setWorkspaceSize] = createSignal<number>(60);
   // Server currently connected, shown in the toolbar.
   const [connectedServer, setConnectedServer] = createSignal<ServerInfo | null>(
@@ -171,7 +178,7 @@ function Monitoring() {
   createEffect(() => {
     if (connectState() === ConnectState.Disconnected) {
       setConnectedServer(null);
-      setScenarioRunning(false);
+      stopScenario();
     }
   });
 
@@ -343,7 +350,7 @@ function Monitoring() {
 
   const emergencyStop = async () => {
     // Must come first, so the scenario cannot send another command.
-    setScenarioRunning(false);
+    stopScenario();
     // The previous press is already sent and still being processed.
     if (isStopping()) return;
     setIsStopping(true);
@@ -665,8 +672,8 @@ function Monitoring() {
                     commandWebsocket={commandServerHandler}
                     carrierStates={carrierStates()}
                     statePollCount={statePollCount()}
-                    running={scenarioRunning()}
-                    onRunningChange={setScenarioRunning}
+                    scenarioState={scenarioState()}
+                    onScenarioStateChange={setScenarioState}
                   />
                 </div>
               </Splitter.Panel>
