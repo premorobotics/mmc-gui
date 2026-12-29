@@ -47,14 +47,20 @@ type MmcCommand = { case: "mmcCommand"; value: { command: CommandRequest } };
 //Type for scenario script every command
 export type ScenarioCommand = MmcCommand | WaitCommand;
 
+/**
+ * `stopping` lasts until the command already sent to the server ends. Starting
+ * again before that would run the scenario twice at the same time.
+ */
+export type ScenarioState = "running" | "stopping" | "stopped";
+
 export function ScenarioPage(props: {
   commandWebsocket: MmcCommandWebsocket;
   lineConfig: LineConfig[];
   carrierStates: CarrierState[];
   /** How many times `carrierStates` was updated from the server. */
   statePollCount: number;
-  running: boolean;
-  onRunningChange: (running: boolean) => void;
+  scenarioState: ScenarioState;
+  onScenarioStateChange: (state: ScenarioState) => void;
 }) {
   const scenarioDropDivId = "scenario_drop_space";
   const [scenarioCommands, setScenarioCommands] = createStore<
@@ -227,7 +233,7 @@ export function ScenarioPage(props: {
 
     while (true) {
       await new Promise((resolve) => setTimeout(resolve, 1));
-      if (!props.running) return;
+      if (props.scenarioState !== "running") return;
 
       if (props.statePollCount >= freshPollCount) {
         const carrierInfo = getCarrierInfo(line, carrierId);
@@ -246,10 +252,11 @@ export function ScenarioPage(props: {
 
   createEffect(
     on(
-      () => props.running,
-      async () => {
-        if (props.running) {
+      () => props.scenarioState,
+      async (state) => {
+        if (state === "running") {
           await runScenarioCommand(scenarioCommands);
+          props.onScenarioStateChange("stopped");
         }
       },
       { defer: true },
@@ -268,7 +275,7 @@ export function ScenarioPage(props: {
           });
         } catch (e) {
           setCurrentRunningCommand(null);
-          props.onRunningChange(false);
+          props.onScenarioStateChange("stopping");
           const errorMessage = toErrorMessage(e);
           if (errorMessage) {
             toaster.create({
@@ -280,7 +287,7 @@ export function ScenarioPage(props: {
         }
       } else if (command.case === "wait") {
         if (command.value.carrierId === 0) {
-          props.onRunningChange(false);
+          props.onScenarioStateChange("stopping");
           toaster.create({
             title: "Scenario Error",
             description: "Carrier ID must be bigger then 0.",
@@ -290,7 +297,7 @@ export function ScenarioPage(props: {
         try {
           await waitForCarrierState(command);
         } catch (e) {
-          props.onRunningChange(false);
+          props.onScenarioStateChange("stopping");
           const errorMessage = toErrorMessage(e);
           if (errorMessage) {
             toaster.create({
@@ -303,11 +310,11 @@ export function ScenarioPage(props: {
         }
       }
       setCurrentRunningCommand(null);
-      if (!props.running) {
+      if (props.scenarioState !== "running") {
         break;
       }
     }
-    if (props.running) {
+    if (props.scenarioState === "running") {
       return await runScenarioCommand(scenarioCommands);
     }
     return;
@@ -316,6 +323,12 @@ export function ScenarioPage(props: {
   const [currentRunningCommand, setCurrentRunningCommand] = createSignal<
     number | null
   >(null);
+
+  const buttonLabel: Record<ScenarioState, string> = {
+    running: "Stop",
+    stopping: "Stopping...",
+    stopped: "Start",
+  };
 
   const sideBarWidth = "13rem";
 
@@ -345,7 +358,8 @@ export function ScenarioPage(props: {
       >
         <Button
           size="xs"
-          variant={!props.running ? "solid" : "outline"}
+          variant={props.scenarioState === "stopped" ? "solid" : "outline"}
+          disabled={props.scenarioState === "stopping"}
           onClick={() => {
             if (scenarioCommands.length <= 0) {
               toaster.create({
@@ -354,10 +368,12 @@ export function ScenarioPage(props: {
               });
               return;
             }
-            props.onRunningChange(!props.running);
+            props.onScenarioStateChange(
+              props.scenarioState === "running" ? "stopping" : "running",
+            );
           }}
         >
-          {!props.running ? "Start" : "Stop"}
+          {buttonLabel[props.scenarioState]}
         </Button>
       </div>
 
@@ -383,9 +399,10 @@ export function ScenarioPage(props: {
                   command={scenarioCommand}
                   commandIndex={index()}
                   lineConfig={props.lineConfig}
-                  editDisabled={props.running}
+                  editDisabled={props.scenarioState !== "stopped"}
                   isRunning={
-                    props.running && index() === currentRunningCommand()
+                    props.scenarioState !== "stopped" &&
+                    index() === currentRunningCommand()
                   }
                   isCommandDragging={isDragging() ? true : false}
                   dragPosition={dragPosition() ?? undefined}
@@ -449,7 +466,7 @@ export function ScenarioPage(props: {
         </Text>
         <ScriptList
           commandsList={[...mmcCommandField]}
-          dragDisabled={props.running}
+          dragDisabled={props.scenarioState !== "stopped"}
           onDragStart={() => setIsDragging(scenarioCommands.length)}
           onDrag={(clientX, clientY) =>
             setDragPosition({
@@ -502,7 +519,7 @@ export function ScenarioPage(props: {
               (cmd) => Response_Line_Carrier_State_State[cmd],
             ),
           ]}
-          dragDisabled={props.running}
+          dragDisabled={props.scenarioState !== "stopped"}
           onDragStart={() => setIsDragging(scenarioCommands.length)}
           onDrag={(clientX, clientY) =>
             setDragPosition({
