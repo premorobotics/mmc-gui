@@ -1,6 +1,6 @@
 import { createSignal, onMount, onCleanup, createMemo } from "solid-js";
 import { Response_Track_Line } from "~/proto/mmc/layout_pb";
-import { Bounds, Size, bounds, fitViewBox } from "./geometry";
+import { Bounds, Size, bounds, fitView } from "./geometry";
 
 export function createAutoResize(
   container: () => HTMLDivElement,
@@ -24,12 +24,12 @@ export function createAutoResize(
     null,
   );
 
-  const view = createMemo(() => {
+  const fittedView = createMemo(() => {
     const current = box();
     const { width, height } = size();
     if (!current || width === 0 || height === 0) return null;
-    return fitViewBox(current, { width, height });
+    return fitView(current, { width, height });
   });
 
-  return { view };
+  return { fittedView };
 }
